@@ -1,0 +1,97 @@
+const assert = require('node:assert/strict');
+const { test } = require('node:test');
+const { activeLineAt, parseLrc } = require('../public/js/lyrics-format');
+const { lyricsForListener, readLyrics, saveLyrics } = require('../services/song-lyrics');
+const { createLyricsSearch } = require('../services/lrclib');
+
+const synced = '[00:07.03] Sau\n[00:02.5][00:04.00] Trước\n[00:05]\n[offset:+500]';
+const manual = { lyrics_present: '1', lyrics_enabled: '1', lyrics_source: 'manual', lyrics_synced: synced };
+const query = { title: 'Song', artist: 'Artist', album: 'Record', duration: 180 };
+
+test('state: missing, disabled, synced, plain, and empty are distinct', () => {
+  assert.deepEqual(lyricsForListener(null), { status: 'unconfigured' });
+  assert.deepEqual(lyricsForListener(saveLyrics({ ...manual, lyrics_enabled: '' }).value), { status: 'disabled' });
+  assert.deepEqual(lyricsForListener(saveLyrics(manual).value), { status: 'ready', synced, plain: '' });
+  assert.deepEqual(lyricsForListener(saveLyrics({ ...manual, lyrics_synced: '', lyrics_plain: 'Lời' }).value),
+    { status: 'ready', synced: '', plain: 'Lời' });
+  assert.deepEqual(lyricsForListener('{"enabled":true}'), { status: 'empty' });
+});
+
+test('transition: ordinary edits, repeated saves, replacements and removals', () => {
+  const first = saveLyrics(manual).value;
+  assert.equal(saveLyrics({}, first).value, first);
+  assert.equal(saveLyrics(manual, first).value, first);
+  assert.equal(saveLyrics({ ...manual, lyrics_synced: '' }, first).value, null);
+  const replaced = saveLyrics({ ...manual, lyrics_source: 'lrclib', lyrics_lrclib_id: '301', lyrics_enabled: '' }, first).value;
+  assert.equal(readLyrics(replaced).lrclibId, 301);
+  assert.equal(readLyrics(replaced).enabled, false);
+  assert.match(readLyrics(replaced).updatedAt, /^\d{4}-\d{2}-\d{2}T/);
+});
+
+test('precondition: malformed timestamps or LRCLIB identity prevent save', () => {
+  assert.match(saveLyrics({ ...manual, lyrics_synced: '[00:65] Lỗi' }).error, /dòng 1/);
+  assert.match(saveLyrics({ ...manual, lyrics_synced: '[00:10][00:90] Lỗi' }).error, /dòng 1/);
+  assert.match(saveLyrics({ ...manual, lyrics_source: 'lrclib' }).error, /chọn một kết quả/);
+  assert.match(saveLyrics({ ...manual, lyrics_plain: ['Lời'] }).error, /không hợp lệ/);
+  assert.match(saveLyrics({ ...manual, lyrics_plain: 'a'.repeat(20_001) }).error, /20.000/);
+});
+
+test('postcondition: listener payload contains only enabled lyrics', () => {
+  const record = saveLyrics({ ...manual, lyrics_source: 'lrclib', lyrics_lrclib_id: '301' }).value;
+  assert.deepEqual(Object.keys(lyricsForListener(record)).sort(), ['plain', 'status', 'synced']);
+  const disabled = saveLyrics({ ...manual, lyrics_enabled: '' }, record).value;
+  assert.deepEqual(Object.keys(lyricsForListener(disabled)), ['status']);
+});
+
+test('invariant: playback cue equals the most recent timestamp on forward and backward seeks', () => {
+  const { lines } = parseLrc(lyricsForListener(saveLyrics(manual).value).synced);
+  assert.deepEqual(lines.map(line => line.time), [2, 3.5, 4.5, 6.53]);
+  assert.equal(lines[2].text, '');
+  for (let frame = 800; frame >= 0; frame--) {
+    const time = frame / 100;
+    const expected = lines.filter(line => line.time <= time).length - 1;
+    assert.equal(activeLineAt(lines, time), expected, `Incorrect line at ${time}`);
+  }
+});
+
+test('liveness: deduplicated searches resolve, cache expires, rate-limit retry recovers', async () => {
+  let time = 0;
+  let calls = 0;
+  const search = createLyricsSearch(async () => {
+    calls++;
+    if (calls === 2) return { statusCode: 429, retryAfter: '2' };
+    return { statusCode: 200, records: [] };
+  }, () => time);
+  assert.deepEqual(await Promise.all([search(query), search({ ...query, duration: 200 })]), [[], []]);
+  assert.deepEqual(await search(query), []);
+  assert.equal(calls, 1);
+  time += 60_001;
+  await assert.rejects(search(query), { status: 429, retryAfter: 2 });
+  await assert.rejects(search(query), { status: 429, retryAfter: 2 });
+  assert.equal(calls, 2);
+  time += 2001;
+  assert.deepEqual(await search(query), []);
+  assert.equal(calls, 3);
+});
+
+test('LRCLIB ranking uses album and duration, accepts plain fallback, rejects invalid responses', async () => {
+  const record = { trackName: 'Song', artistName: 'Artist', albumName: 'Record', duration: 180, plainLyrics: 'Lời' };
+  const records = [
+    { ...record, id: 1, albumName: 'Live', duration: 230, syncedLyrics: synced },
+    { ...record, id: 2, syncedLyrics: '[00:80] Invalid', duration: 182 },
+    { ...record, id: 3, syncedLyrics: synced },
+    { ...record, id: 4, instrumental: true }
+  ];
+  const search = createLyricsSearch(async () => ({ statusCode: 200, records }));
+  const result = await search(query);
+  assert.deepEqual(result.map(item => item.id), [3, 2, 1]);
+  assert.equal(result[1].synced, '');
+  assert.equal(result[1].plain, 'Lời');
+  assert.equal(result[0].albumMatches, true);
+  assert.equal(result[0].durationDiff, 0);
+
+  const corrupt = createLyricsSearch(async () => ({ statusCode: 200, records: [{ unexpected: true }] }));
+  await assert.rejects(corrupt(query), { status: 502 });
+  const offline = createLyricsSearch(async () => { throw new Error('ENOTFOUND'); });
+  await assert.rejects(offline(query), { status: 502 });
+});

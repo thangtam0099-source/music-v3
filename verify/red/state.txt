@@ -1,0 +1,5 @@
+FAIL state
+services/song-lyrics.js
+if (!stored) return { status: 'unconfigured' };
+=> if (!stored) return { status: 'disabled' };
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:

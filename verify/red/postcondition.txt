@@ -1,0 +1,5 @@
+FAIL postcondition
+services/song-lyrics.js
+return { status: 'ready', synced: stored.synced, plain: stored.plain };
+=> return { status: 'ready', synced: stored.synced, plain: stored.plain, lrclibId: stored.lrclibId };
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:

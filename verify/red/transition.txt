@@ -1,0 +1,5 @@
+FAIL transition
+services/song-lyrics.js
+if (body.lyrics_present !== '1') return { value: existing };
+=> if (body.lyrics_present !== '1') return { value: null };
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:

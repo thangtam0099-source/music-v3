@@ -1,0 +1,5 @@
+FAIL invariant
+public/js/lyrics-format.js
+lines[middle].time <= currentTime
+=> lines[middle].time < currentTime
+  AssertionError [ERR_ASSERTION]: Incorrect line at 6.53

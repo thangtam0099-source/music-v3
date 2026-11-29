@@ -1,0 +1,5 @@
+FAIL precondition
+services/song-lyrics.js
+if (error) return { error, draft };
+=> if (false && error) return { error, draft };
+  AssertionError [ERR_ASSERTION]: The "string" argument must be of type string. Received type undefined (undefined)

@@ -1,0 +1,14 @@
+ts	id	event	commit	hash	note	result
+2026-11-29T10:51:46Z	state	add	b44a6c3	f2d95372fb580b1a	Saved lyrics distinguish absent, disabled, synced, plain and empty records.	unchecked
+2026-11-29T10:51:46Z	transition	add	b44a6c3	17df4e9535070d47	Ordinary song edits preserve lyrics; explicit edits can replace or remove lyrics.	unchecked
+2026-11-29T10:51:47Z	precondition	add	b44a6c3	c38d3c3b60d67f25	Invalid LRC and missing LRCLIB identity block a write.	unchecked
+2026-11-29T10:51:47Z	postcondition	add	b44a6c3	8e015376f7334601	The listener payload exposes only enabled lyrics and no admin metadata.	unchecked
+2026-11-29T10:51:47Z	invariant	add	b44a6c3	44d2b768d5f2d3c1	Parsed and saved cues select the latest timestamp at each sampled playback position.	unchecked
+2026-11-29T10:51:47Z	liveness	add	b44a6c3	51bd89cf30b04d19	Concurrent LRCLIB searches share a result and a new request can succeed after Retry-After.	unchecked
+2026-11-29T10:51:48Z	waived-routes-playlist-js	waive	b44a6c3		Reuses the existing song projection without changing playlist decisions.	waived
+2026-11-29T10:51:48Z	state	run	b44a6c3	f2d95372fb580b1a	exit 0, 0.1 s	holds
+2026-11-29T10:51:48Z	transition	run	b44a6c3	17df4e9535070d47	exit 0, 0.1 s	holds
+2026-11-29T10:51:48Z	precondition	run	b44a6c3	c38d3c3b60d67f25	exit 0, 0.2 s	holds
+2026-11-29T10:51:48Z	postcondition	run	b44a6c3	8e015376f7334601	exit 0, 0.2 s	holds
+2026-11-29T10:51:48Z	invariant	run	b44a6c3	44d2b768d5f2d3c1	exit 0, 0.2 s	holds
+2026-11-29T10:51:49Z	liveness	run	b44a6c3	51bd89cf30b04d19	exit 0, 0.2 s	holds
