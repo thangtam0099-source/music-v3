@@ -1,3 +1,4 @@
+const { createHash } = require('node:crypto');
 const { MAX_LENGTH, parseLrc } = require('../public/js/lyrics-format');
 
 function readLyrics(raw) {
@@ -19,6 +20,23 @@ function lyricsDraft(body) {
   };
 }
 
+function lyricsFingerprint(fields) {
+  const content = fields ? [fields.enabled, fields.source, fields.lrclibId, fields.synced, fields.plain] : null;
+  return createHash('sha256').update(JSON.stringify(content)).digest('hex');
+}
+
+function lyricsRevision(raw) {
+  return lyricsFingerprint(readLyrics(raw));
+}
+
+function lyricsConflict(draft) {
+  return {
+    status: 409,
+    error: 'Lời bài hát đã thay đổi ở phiên khác. Mở lại trang sửa để xem bản mới trước khi lưu.',
+    draft
+  };
+}
+
 function saveLyrics(body, existing = null) {
   if (body.lyrics_present !== '1') return { value: existing };
 
@@ -27,29 +45,34 @@ function saveLyrics(body, existing = null) {
     if (body[field] !== undefined && typeof body[field] !== 'string') {
       return { error: 'Nội dung lời bài hát không hợp lệ.', draft };
     }
-    if (body[field]?.length > MAX_LENGTH) {
-      return { error: 'Mỗi phần lời bài hát được nhập tối đa 20.000 ký tự.', draft };
-    }
   }
 
-  const synced = draft.synced.replace(/\r\n?/g, '\n').trim();
-  const plain = draft.plain.replace(/\r\n?/g, '\n').trim();
-  if (!synced && !plain) return { value: null };
-
+  // The browser counts LF in textarea maxlength, but submits those lines as CRLF.
+  const normalizedSynced = draft.synced.replace(/\r\n?/g, '\n');
+  const normalizedPlain = draft.plain.replace(/\r\n?/g, '\n');
+  if (normalizedSynced.length > MAX_LENGTH || normalizedPlain.length > MAX_LENGTH) {
+    return { error: 'Mỗi phần lời bài hát được nhập tối đa 20.000 ký tự.', draft };
+  }
+  const synced = normalizedSynced.trim();
+  const plain = normalizedPlain.trim();
   const { error } = parseLrc(synced);
   if (error) return { error, draft };
 
   const lrclibId = draft.source === 'lrclib' ? Number(draft.lrclibId) : null;
-  if (draft.source === 'lrclib' && (!/^\d+$/.test(draft.lrclibId) || !Number.isSafeInteger(lrclibId) || lrclibId < 1)) {
+  if ((synced || plain) && draft.source === 'lrclib' &&
+      (!/^\d+$/.test(draft.lrclibId) || !Number.isSafeInteger(lrclibId) || lrclibId < 1)) {
     return { error: 'Hãy chọn một kết quả LRCLIB hoặc đổi nguồn sang nhập thủ công.', draft };
   }
 
-  const fields = { enabled: draft.enabled, source: draft.source, lrclibId, synced, plain };
-  const previous = readLyrics(existing);
-  if (previous && Object.entries(fields).every(([key, value]) => previous[key] === value)) {
-    return { value: existing };
+  const fields = synced || plain ? { enabled: draft.enabled, source: draft.source, lrclibId, synced, plain } : null;
+  const incoming = lyricsFingerprint(fields);
+  const current = lyricsRevision(existing);
+  // A form that still contains its original lyrics is a metadata-only edit.
+  if (incoming === current || incoming === body.lyrics_revision) return { value: existing };
+  if (typeof body.lyrics_revision === 'string' && body.lyrics_revision !== current) {
+    return lyricsConflict(draft);
   }
-  return { value: JSON.stringify({ ...fields, updatedAt: new Date().toISOString() }) };
+  return { draft, value: fields ? JSON.stringify({ ...fields, updatedAt: new Date().toISOString() }) : null };
 }
 
 function lyricsForListener(raw) {
@@ -62,4 +85,4 @@ function lyricsForListener(raw) {
   return { status: 'empty' };
 }
 
-module.exports = { readLyrics, saveLyrics, lyricsForListener };
+module.exports = { readLyrics, saveLyrics, lyricsForListener, lyricsRevision, lyricsConflict };

@@ -12,3 +12,14 @@ ts	id	event	commit	hash	note	result
 2026-11-29T10:51:48Z	postcondition	run	b44a6c3	8e015376f7334601	exit 0, 0.2 s	holds
 2026-11-29T10:51:48Z	invariant	run	b44a6c3	44d2b768d5f2d3c1	exit 0, 0.2 s	holds
 2026-11-29T10:51:49Z	liveness	run	b44a6c3	51bd89cf30b04d19	exit 0, 0.2 s	holds
+2026-11-29T10:57:11Z	state	run	629a8bc	69923362154bb3b5	exit 0, 0.2 s	holds
+2026-11-29T10:57:11Z	transition	run	629a8bc	4ef29fdddc4f8643	exit 0, 0.1 s	holds
+2026-11-29T10:57:11Z	precondition	run	629a8bc	337f9f86973828ed	exit 0, 0.2 s	holds
+2026-11-29T10:57:11Z	postcondition	run	629a8bc	0412b2657b7683b0	exit 0, 0.2 s	holds
+2026-11-29T10:57:11Z	invariant	run	629a8bc	1b0e5c3f43540d09	exit 0, 0.2 s	holds
+2026-11-29T10:57:11Z	liveness	run	629a8bc	51bd89cf30b04d19	exit 0, 0.2 s	holds
+2026-11-29T10:57:12Z	state	sync	629a8bc	69923362154bb3b5	Persisted states and visibility use the same payload after fingerprint validation.	holds
+2026-11-29T10:57:12Z	transition	sync	629a8bc	4ef29fdddc4f8643	Metadata-only forms preserve newer lyrics. Explicit edits require a matching fingerprint and atomic SQLite condition.	holds
+2026-11-29T10:57:12Z	precondition	sync	629a8bc	337f9f86973828ed	Textarea limits count normalized newlines. Browser checks exercise two stale editors.	holds
+2026-11-29T10:57:12Z	postcondition	sync	629a8bc	0412b2657b7683b0	Lyrics revisions are used only in Admin and are omitted from listener payloads.	holds
+2026-11-29T10:57:13Z	invariant	sync	629a8bc	1b0e5c3f43540d09	Line matching stays based on actual time. The updated toggle and theme passed Chromium checks.	holds

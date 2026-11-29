@@ -59,6 +59,7 @@ html[data-theme="light"] .player-lyrics {
 .player-lyrics-artwork-slot .now-playing-art-placeholder svg { width: 1.15rem; }
 
 .player-lyrics-header h2 {
+  color: var(--lyric-text);
   font-size: .94rem;
   line-height: 1.25;
 }
@@ -104,7 +105,7 @@ html[data-theme="light"] .player-lyrics {
   text-align: start;
   white-space: pre-line;
   overflow-wrap: anywhere;
-  transition: color 180ms ease, background-color 180ms ease;
+  transition: background-color 180ms ease;
 }
 
 .now-playing-modal .player-lyric-line[aria-current="true"] {
@@ -119,7 +120,7 @@ html[data-theme="light"] .player-lyrics {
 }
 
 @media (hover: hover) {
-  .now-playing-modal .player-lyric-line:hover {
+  .now-playing-modal .player-lyric-line:hover:not([aria-current]) {
     background: var(--lyric-highlight);
     color: var(--lyric-text);
   }

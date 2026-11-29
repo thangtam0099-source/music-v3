@@ -3,3 +3,7 @@ services/song-lyrics.js
 if (body.lyrics_present !== '1') return { value: existing };
 => if (body.lyrics_present !== '1') return { value: null };
   AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+FAIL transition regression
+incoming === current || incoming === body.lyrics_revision
+=> incoming === current
+✖ transition: ordinary edits, repeated saves, replacements and removals (4.4123ms)

@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const { activeLineAt, parseLrc } = require('../public/js/lyrics-format');
-const { lyricsForListener, readLyrics, saveLyrics } = require('../services/song-lyrics');
+const { lyricsForListener, lyricsRevision, readLyrics, saveLyrics } = require('../services/song-lyrics');
 const { createLyricsSearch } = require('../services/lrclib');
 
 const synced = '[00:07.03] Sau\n[00:02.5][00:04.00] Trước\n[00:05]\n[offset:+500]';
@@ -22,6 +22,11 @@ test('transition: ordinary edits, repeated saves, replacements and removals', ()
   assert.equal(saveLyrics({}, first).value, first);
   assert.equal(saveLyrics(manual, first).value, first);
   assert.equal(saveLyrics({ ...manual, lyrics_synced: '' }, first).value, null);
+  const openBeforeLyrics = lyricsRevision(null);
+  const openWithLyrics = lyricsRevision(first);
+  assert.equal(saveLyrics({ ...manual, lyrics_synced: '', lyrics_revision: openBeforeLyrics }, first).value, first);
+  assert.equal(saveLyrics({ ...manual, lyrics_revision: openWithLyrics }, null).value, null);
+  assert.equal(saveLyrics({ ...manual, lyrics_synced: '[00:09] Updated', lyrics_revision: openBeforeLyrics }, first).status, 409);
   const replaced = saveLyrics({ ...manual, lyrics_source: 'lrclib', lyrics_lrclib_id: '301', lyrics_enabled: '' }, first).value;
   assert.equal(readLyrics(replaced).lrclibId, 301);
   assert.equal(readLyrics(replaced).enabled, false);
@@ -34,6 +39,8 @@ test('precondition: malformed timestamps or LRCLIB identity prevent save', () =>
   assert.match(saveLyrics({ ...manual, lyrics_source: 'lrclib' }).error, /chọn một kết quả/);
   assert.match(saveLyrics({ ...manual, lyrics_plain: ['Lời'] }).error, /không hợp lệ/);
   assert.match(saveLyrics({ ...manual, lyrics_plain: 'a'.repeat(20_001) }).error, /20.000/);
+  const browserText = 'a\n'.repeat(9999) + 'aa';
+  assert.equal(readLyrics(saveLyrics({ ...manual, lyrics_plain: browserText.replace(/\n/g, '\r\n') }).value).plain, browserText);
 });
 
 test('postcondition: listener payload contains only enabled lyrics', () => {

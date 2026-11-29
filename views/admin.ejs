@@ -411,7 +411,7 @@
             </div>
           </div>
 
-          <%- include('partials/admin-lyrics', { lyrics: lyricsDraft, lyricsError, songFields }) %>
+          <%- include('partials/admin-lyrics', { lyrics: lyricsDraft, lyricsVersion, lyricsError, lyricsHasConflict, songFields, editSong }) %>
 
           <div style="display:flex;gap:10px;margin-top:4px">
             <button type="button" class="btn btn-green" onclick="submitSongForm()">

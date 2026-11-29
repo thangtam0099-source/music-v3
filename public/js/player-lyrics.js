@@ -19,6 +19,7 @@
     const kind = panel.querySelector('#playerLyricsType');
     const heading = panel.querySelector('#playerLyricsTitle');
     const toggle = modal.querySelector('#playerLyricsToggle');
+    const toggleLabel = toggle.querySelector('span');
     const artworkWrap = modal.querySelector('.now-playing-artwork-wrap');
     const artwork = modal.querySelector('#nowPlayingArtCard');
     const artworkSlot = panel.querySelector('.player-lyrics-artwork-slot');
@@ -153,7 +154,7 @@
       modal.classList.toggle('lyrics-open', open);
       panel.hidden = !open;
       toggle.setAttribute('aria-expanded', String(open));
-      toggle.setAttribute('aria-label', open ? 'Đóng lời bài hát' : 'Lời bài hát');
+      toggleLabel.textContent = open ? 'Đóng lời bài hát' : 'Lời bài hát';
       if (open) {
         artworkSlot.append(artwork);
         if (moveFocus) heading.focus({ preventScroll: true });

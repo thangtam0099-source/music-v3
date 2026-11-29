@@ -3,7 +3,7 @@ const router  = express.Router();
 const { db, songColumns } = require('../database/db');
 const { requireAdmin }         = require('../middleware/auth');
 const { deleteFromCloudinary } = require('../config/cloudinary');
-const { readLyrics, saveLyrics } = require('../services/song-lyrics');
+const { readLyrics, saveLyrics, lyricsRevision, lyricsConflict } = require('../services/song-lyrics');
 const { searchLyrics } = require('../services/lrclib');
 
 // ── Xóa file trên Cloudinary ─────────────────────
@@ -21,7 +21,7 @@ function base(extra) {
   return {
     user: null, songs: [], albums: [], editSong: null, editAlbum: null, settings: {},
     totalSongs: 0, totalUsers: 0, recentSongs: [],
-    message: null, error: null, lyricsDraft: null, lyricsError: null, songDraft: null,
+    message: null, error: null, lyricsDraft: null, lyricsVersion: null, lyricsError: null, lyricsHasConflict: false, songDraft: null,
     // Truyền Cloudinary config cho client-side upload
     cloudName:    process.env.CLOUDINARY_CLOUD_NAME    || '',
     uploadPreset: process.env.CLOUDINARY_UPLOAD_PRESET || '',
@@ -62,7 +62,8 @@ async function renderSongEditor(req, res, editSong = null, extra = {}) {
   const { rows: songs } = await db.execute(`SELECT ${songColumns} FROM music ORDER BY created_at DESC`);
   res.render('admin', base({
     user: req.session.user, page: 'songs', songs, editSong, settings: await getSettings(),
-    lyricsDraft: readLyrics(editSong?.lyrics_config), message: req.query.message || null, ...extra
+    lyricsDraft: readLyrics(editSong?.lyrics_config), lyricsVersion: lyricsRevision(editSong?.lyrics_config),
+    message: req.query.message || null, ...extra
   }));
 }
 
@@ -173,8 +174,9 @@ router.get('/songs/edit/:id', requireAdmin, async (req, res, next) => {
 });
 
 function renderLyricsError(req, res, song, lyrics) {
-  return renderSongEditor(req, res.status(422), song, {
-    songDraft: req.body, lyricsDraft: lyrics.draft, lyricsError: lyrics.error
+  return renderSongEditor(req, res.status(lyrics.status || 422), song, {
+    songDraft: req.body, lyricsDraft: lyrics.draft, lyricsError: lyrics.error, lyricsHasConflict: lyrics.status === 409,
+    lyricsVersion: typeof req.body.lyrics_revision === 'string' ? req.body.lyrics_revision : lyricsRevision(song?.lyrics_config)
   });
 }
 
@@ -230,9 +232,11 @@ router.post('/songs/edit/:id', requireAdmin, async (req, res, next) => {
     const hotFlag = is_hot === 'on' || is_hot === '1' || is_hot === true ? 1 : 0;
     const label = hotFlag ? (hot_label?.trim() || 'HOT') : null;
 
-    await db.execute(
+    const lyricsChanged = Number(lyrics.value !== song.lyrics_config);
+    const result = await db.execute(
       `UPDATE music SET title=?, artist=?, album=?, description=?, image=?, music_file=?, is_hot=?, hot_label=?,
-         lyrics_config=CASE WHEN ? THEN ? ELSE lyrics_config END WHERE id=?`,
+       lyrics_config=CASE WHEN ? THEN ? ELSE lyrics_config END
+       WHERE id=? AND (? = 0 OR lyrics_config IS ?)`,
       [
         title?.trim()       || song.title,
         artist?.trim()      || song.artist,
@@ -242,16 +246,24 @@ router.post('/songs/edit/:id', requireAdmin, async (req, res, next) => {
         music_url  || song.music_file,
         hotFlag,
         label,
-        Number(lyrics.value !== song.lyrics_config),
+        lyricsChanged,
         lyrics.value,
-        req.params.id
+        req.params.id,
+        lyricsChanged,
+        song.lyrics_config
       ]
     );
+    if (!result.rowsAffected) {
+      const latest = (await db.execute('SELECT * FROM music WHERE id = ?', [req.params.id])).rows[0];
+      if (!latest) return res.redirect('/admin/songs');
+      return await renderLyricsError(req, res, latest, lyricsConflict(lyrics.draft));
+    }
+
     // Chỉ dọn file cũ sau khi cập nhật thành công.
     if (music_url && music_url !== song.music_file) deleteFile(song.music_file);
     if (image_url && image_url !== song.image) deleteFile(song.image);
 
-    const changed = lyrics.value !== song.lyrics_config ? `&lyricsUpdated=${Number(song.id)}` : '';
+    const changed = lyricsChanged ? `&lyricsUpdated=${Number(song.id)}` : '';
     res.redirect(`/admin/songs?message=Đã cập nhật bài hát!${changed}`);
   } catch (error) {
     next(error);

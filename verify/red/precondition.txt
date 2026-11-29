@@ -3,3 +3,7 @@ services/song-lyrics.js
 if (error) return { error, draft };
 => if (false && error) return { error, draft };
   AssertionError [ERR_ASSERTION]: The "string" argument must be of type string. Received type undefined (undefined)
+FAIL precondition regression
+normalizedPlain.length > MAX_LENGTH
+=> draft.plain.length > MAX_LENGTH
+✖ precondition: malformed timestamps or LRCLIB identity prevent save (3.2272ms)

@@ -11,6 +11,7 @@
   </div>
 
   <input type="hidden" name="lyrics_present" value="1" data-configured="<%= lyrics ? 'true' : '' %>">
+  <input type="hidden" name="lyrics_revision" value="<%= lyricsVersion %>">
   <input type="hidden" name="lyrics_lrclib_id" value="<%= lyrics?.lrclibId || '' %>">
 
   <div class="lyrics-editor-lookup">
@@ -49,6 +50,9 @@
   </div>
 
   <p class="lyrics-editor-feedback <%= lyricsError ? 'is-error' : '' %>" id="lyricsFormatStatus" role="status"><%= lyricsError || '' %></p>
+  <% if (lyricsHasConflict && editSong) { %>
+    <a href="/admin/songs/edit/<%= editSong.id %>" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">Mở bản đã lưu trong tab mới</a>
+  <% } %>
   <div class="lyrics-editor-footer">
     <button type="button" class="btn btn-outline btn-sm" id="lyricsClear">Xóa lời bài hát</button>
     <% if (lyrics?.updatedAt) { %>
