@@ -1,8 +1,10 @@
 const express = require('express');
 const router  = express.Router();
-const { db }  = require('../database/db');
+const { db, songColumns } = require('../database/db');
 const { requireAdmin }         = require('../middleware/auth');
 const { deleteFromCloudinary } = require('../config/cloudinary');
+const { readLyrics, saveLyrics } = require('../services/song-lyrics');
+const { searchLyrics } = require('../services/lrclib');
 
 // ── Xóa file trên Cloudinary ─────────────────────
 function deleteFile(url) {
@@ -19,7 +21,7 @@ function base(extra) {
   return {
     user: null, songs: [], albums: [], editSong: null, editAlbum: null, settings: {},
     totalSongs: 0, totalUsers: 0, recentSongs: [],
-    message: null, error: null,
+    message: null, error: null, lyricsDraft: null, lyricsError: null, songDraft: null,
     // Truyền Cloudinary config cho client-side upload
     cloudName:    process.env.CLOUDINARY_CLOUD_NAME    || '',
     uploadPreset: process.env.CLOUDINARY_UPLOAD_PRESET || '',
@@ -29,7 +31,7 @@ function base(extra) {
 
 async function getAlbumSongs(albumId) {
   const { rows } = await db.execute(
-    `SELECT m.* FROM album_songs a JOIN music m ON m.id = a.song_id
+    `SELECT ${songColumns} FROM album_songs a JOIN music m ON m.id = a.song_id
      WHERE a.album_id = ? ORDER BY a.position ASC, m.id ASC`, [albumId]
   );
   return rows;
@@ -48,7 +50,7 @@ async function getAlbumRows() {
 router.get('/', requireAdmin, async (req, res) => {
   const { rows: songs }  = await db.execute('SELECT COUNT(*) as c FROM music');
   const { rows: users }  = await db.execute('SELECT COUNT(*) as c FROM users');
-  const { rows: recent } = await db.execute('SELECT * FROM music ORDER BY created_at DESC LIMIT 5');
+  const { rows: recent } = await db.execute(`SELECT ${songColumns} FROM music ORDER BY created_at DESC LIMIT 5`);
   res.render('admin', base({
     user: req.session.user, page: 'dashboard', settings: await getSettings(),
     totalSongs: Number(songs[0].c), totalUsers: Number(users[0].c), recentSongs: recent
@@ -56,16 +58,44 @@ router.get('/', requireAdmin, async (req, res) => {
 });
 
 // ── GET /admin/songs ────────────────────────────
-router.get('/songs', requireAdmin, async (req, res) => {
-  const { rows: songs } = await db.execute('SELECT * FROM music ORDER BY created_at DESC');
+async function renderSongEditor(req, res, editSong = null, extra = {}) {
+  const { rows: songs } = await db.execute(`SELECT ${songColumns} FROM music ORDER BY created_at DESC`);
   res.render('admin', base({
-    user: req.session.user, page: 'songs', songs, settings: await getSettings(),
-    message: req.query.message || null
+    user: req.session.user, page: 'songs', songs, editSong, settings: await getSettings(),
+    lyricsDraft: readLyrics(editSong?.lyrics_config), message: req.query.message || null, ...extra
   }));
+}
+
+router.get('/songs', requireAdmin, async (req, res, next) => {
+  try {
+    await renderSongEditor(req, res);
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post('/songs/lyrics/search', requireAdmin, async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  if (!req.is('application/json')) return res.status(415).json({ error: 'Yêu cầu tìm kiếm không hợp lệ.' });
+  const { title, artist, album = '', duration = null } = req.body || {};
+  if ([title, artist, album].some(value => typeof value !== 'string' || value.length > 200) ||
+      !title.trim() || !artist.trim() ||
+      (duration !== null && (!Number.isFinite(duration) || duration <= 0 || duration > 86400))) {
+    return res.status(400).json({ error: 'Kiểm tra tên bài hát, nghệ sĩ, album và thời lượng.' });
+  }
+  try {
+    const results = await searchLyrics({ title: title.trim(), artist: artist.trim(), album: album.trim(), duration });
+    res.json({ results });
+  } catch (error) {
+    if (error.retryAfter) res.set('Retry-After', String(error.retryAfter));
+    if (error.status) return res.status(error.status).json({ error: error.message, retryAfter: error.retryAfter });
+    console.error('[LRCLIB]', error.message);
+    res.status(502).json({ error: 'Không thể kết nối LRCLIB. Vui lòng thử lại.' });
+  }
 });
 
 router.get('/albums', requireAdmin, async (req, res) => {
-  const { rows: songs } = await db.execute('SELECT * FROM music ORDER BY title COLLATE NOCASE ASC');
+  const { rows: songs } = await db.execute(`SELECT ${songColumns} FROM music ORDER BY title COLLATE NOCASE ASC`);
   res.render('admin', base({
     user: req.session.user, page: 'albums', songs, albums: await getAlbumRows(),
     settings: await getSettings(), message: req.query.message || null
@@ -75,7 +105,7 @@ router.get('/albums', requireAdmin, async (req, res) => {
 router.get('/albums/edit/:id', requireAdmin, async (req, res) => {
   const { rows } = await db.execute('SELECT * FROM albums WHERE id = ?', [req.params.id]);
   if (!rows[0]) return res.redirect('/admin/albums');
-  const { rows: songs } = await db.execute('SELECT * FROM music ORDER BY title COLLATE NOCASE ASC');
+  const { rows: songs } = await db.execute(`SELECT ${songColumns} FROM music ORDER BY title COLLATE NOCASE ASC`);
   const albumSongs = await getAlbumSongs(req.params.id);
   res.render('admin', base({
     user: req.session.user, page: 'albums', songs, albums: await getAlbumRows(),
@@ -132,19 +162,26 @@ router.post('/albums/delete/:id', requireAdmin, async (req, res) => {
 });
 
 // ── GET /admin/songs/edit/:id ───────────────────
-router.get('/songs/edit/:id', requireAdmin, async (req, res) => {
-  const { rows }         = await db.execute('SELECT * FROM music WHERE id = ?', [req.params.id]);
-  const editSong         = rows[0];
-  if (!editSong) return res.redirect('/admin/songs');
-  const { rows: songs }  = await db.execute('SELECT * FROM music ORDER BY created_at DESC');
-  res.render('admin', base({
-    user: req.session.user, page: 'songs', songs, editSong, settings: await getSettings()
-  }));
+router.get('/songs/edit/:id', requireAdmin, async (req, res, next) => {
+  try {
+    const { rows } = await db.execute('SELECT * FROM music WHERE id = ?', [req.params.id]);
+    if (!rows[0]) return res.redirect('/admin/songs');
+    await renderSongEditor(req, res, rows[0]);
+  } catch (error) {
+    next(error);
+  }
 });
+
+function renderLyricsError(req, res, song, lyrics) {
+  return renderSongEditor(req, res.status(422), song, {
+    songDraft: req.body, lyricsDraft: lyrics.draft, lyricsError: lyrics.error
+  });
+}
 
 // ── POST /admin/songs/add ───────────────────────
 // Nhận URL Cloudinary từ client (browser đã upload trực tiếp)
-router.post('/songs/add', requireAdmin, async (req, res) => {
+router.post('/songs/add', requireAdmin, async (req, res, next) => {
+  try {
   const { title, artist, album, description, music_url, image_url, is_hot, hot_label } = req.body;
 
   if (!title || !artist)
@@ -152,12 +189,15 @@ router.post('/songs/add', requireAdmin, async (req, res) => {
   if (!music_url)
     return res.redirect('/admin/songs?message=Vui lòng upload file mp3');
 
+  const lyrics = saveLyrics(req.body);
+  if (lyrics.error) return await renderLyricsError(req, res, null, lyrics);
+
   const hotFlag = is_hot === 'on' || is_hot === '1' || is_hot === true ? 1 : 0;
   const label = hotFlag ? (hot_label?.trim() || 'HOT') : null;
 
   await db.execute(
-    `INSERT INTO music (title, artist, album, description, image, music_file, is_hot, hot_label)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO music (title, artist, album, description, image, music_file, is_hot, hot_label, lyrics_config)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       title.trim(), artist.trim(),
       album?.trim()       || null,
@@ -165,29 +205,34 @@ router.post('/songs/add', requireAdmin, async (req, res) => {
       image_url || null,
       music_url,
       hotFlag,
-      label
+      label,
+      lyrics.value
     ]
   );
   res.redirect('/admin/songs?message=Đã thêm bài hát thành công!');
+  } catch (error) {
+    next(error);
+  }
 });
 
 // ── POST /admin/songs/edit/:id ──────────────────
-router.post('/songs/edit/:id', requireAdmin, async (req, res) => {
+router.post('/songs/edit/:id', requireAdmin, async (req, res, next) => {
+  try {
   const { rows } = await db.execute('SELECT * FROM music WHERE id = ?', [req.params.id]);
   const song = rows[0];
   if (!song) return res.redirect('/admin/songs');
 
   const { title, artist, album, description, music_url, image_url, is_hot, hot_label } = req.body;
 
-  // Nếu có URL mới → xóa file cũ trên Cloudinary
-  if (music_url && music_url !== song.music_file) deleteFile(song.music_file);
-  if (image_url && image_url !== song.image)      deleteFile(song.image);
+  const lyrics = saveLyrics(req.body, song.lyrics_config);
+  if (lyrics.error) return await renderLyricsError(req, res, song, lyrics);
 
   const hotFlag = is_hot === 'on' || is_hot === '1' || is_hot === true ? 1 : 0;
   const label = hotFlag ? (hot_label?.trim() || 'HOT') : null;
 
   await db.execute(
-    `UPDATE music SET title=?, artist=?, album=?, description=?, image=?, music_file=?, is_hot=?, hot_label=? WHERE id=?`,
+    `UPDATE music SET title=?, artist=?, album=?, description=?, image=?, music_file=?, is_hot=?, hot_label=?,
+       lyrics_config=CASE WHEN ? THEN ? ELSE lyrics_config END WHERE id=?`,
     [
       title?.trim()       || song.title,
       artist?.trim()      || song.artist,
@@ -197,10 +242,20 @@ router.post('/songs/edit/:id', requireAdmin, async (req, res) => {
       music_url  || song.music_file,
       hotFlag,
       label,
+      Number(lyrics.value !== song.lyrics_config),
+      lyrics.value,
       req.params.id
     ]
   );
-  res.redirect('/admin/songs?message=Đã cập nhật bài hát!');
+  // Chỉ dọn file cũ sau khi cập nhật thành công.
+  if (music_url && music_url !== song.music_file) deleteFile(song.music_file);
+  if (image_url && image_url !== song.image) deleteFile(song.image);
+
+  const changed = lyrics.value !== song.lyrics_config ? `&lyricsUpdated=${Number(song.id)}` : '';
+  res.redirect(`/admin/songs?message=Đã cập nhật bài hát!${changed}`);
+  } catch (error) {
+    next(error);
+  }
 });
 
 // ── POST /admin/songs/delete/:id ────────────────

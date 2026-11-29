@@ -1,5 +1,6 @@
 const { createClient } = require('@libsql/client');
 const bcrypt = require('bcryptjs');
+const songColumns = 'id, title, artist, album, description, image, music_file, is_hot, hot_label, created_at';
 
 // ── Kết nối Turso ────────────────────────────────
 // Nếu có TURSO_DATABASE_URL → dùng Turso cloud
@@ -44,6 +45,7 @@ async function initDB() {
       music_file  TEXT    NOT NULL,
       is_hot      INTEGER NOT NULL DEFAULT 0,
       hot_label   TEXT,
+      lyrics_config TEXT,
       created_at  DATETIME DEFAULT CURRENT_TIMESTAMP
     );
 
@@ -98,6 +100,12 @@ async function initDB() {
     }
   }
 
+  try {
+    await db.execute('ALTER TABLE music ADD COLUMN lyrics_config TEXT');
+  } catch (err) {
+    if (!err.message.includes('duplicate column name')) throw err;
+  }
+
   for (const column of [
     'footer_title', 'footer_text', 'footer_copyright',
     'facebook_url', 'messenger_url', 'zalo_url'
@@ -135,4 +143,4 @@ function parseSongIds(raw) {
   try { return JSON.parse(raw || '[]'); } catch { return []; }
 }
 
-module.exports = { db, initDB, parseSongIds };
+module.exports = { db, initDB, parseSongIds, songColumns };

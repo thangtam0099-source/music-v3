@@ -3,6 +3,7 @@
 <head>
   <%- include('partials/head') %>
   <title>Quản trị hệ thống — Tâm Music</title>
+  <% if (page === 'songs') { %><link rel="stylesheet" href="/css/admin-lyrics.css"><% } %>
   <style>
     /* ── Admin Dashboard Overrides ── */
     .admin-layout {
@@ -307,6 +308,12 @@
 
   <!-- ════ QUẢN LÝ NHẠC ════ -->
   <% if (page === 'songs') { %>
+    <% const songFields = songDraft || {
+      title: editSong?.title, artist: editSong?.artist, album: editSong?.album,
+      music_url: editSong?.music_file, image_url: editSong?.image,
+      is_hot: Number(editSong?.is_hot), hot_label: editSong ? editSong.hot_label : 'HOT',
+      description: editSong?.description
+    }; %>
     <div class="page-title">
       <svg style="width:28px;height:28px;fill:#1DB954" viewBox="0 0 24 24"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>
       Quản lý bài hát
@@ -329,26 +336,26 @@
               method="POST">
 
           <!-- URL ẩn — JS sẽ điền sau khi upload Cloudinary xong -->
-          <input type="hidden" name="music_url" id="musicUrl" value="<%= editSong ? editSong.music_file : '' %>">
-          <input type="hidden" name="image_url" id="imageUrl" value="<%= editSong ? (editSong.image || '') : '' %>">
+          <input type="hidden" name="music_url" id="musicUrl" value="<%= songFields.music_url || '' %>">
+          <input type="hidden" name="image_url" id="imageUrl" value="<%= songFields.image_url || '' %>">
 
           <div class="form-row">
             <!-- Tên bài -->
             <div class="form-group">
               <label>Tên bài hát *</label>
-              <input type="text" name="title" required value="<%= editSong ? editSong.title : '' %>" placeholder="Nhập tên bài hát...">
+              <input type="text" name="title" required value="<%= songFields.title || '' %>" placeholder="Nhập tên bài hát...">
             </div>
 
             <!-- Ca sĩ -->
             <div class="form-group">
               <label>Ca sĩ *</label>
-              <input type="text" name="artist" required value="<%= editSong ? editSong.artist : '' %>" placeholder="Nhập tên ca sĩ...">
+              <input type="text" name="artist" required value="<%= songFields.artist || '' %>" placeholder="Nhập tên ca sĩ...">
             </div>
 
             <!-- Album -->
             <div class="form-group">
               <label>Album</label>
-              <input type="text" name="album" value="<%= editSong ? (editSong.album || '') : '' %>" placeholder="Tên album (không bắt buộc)">
+              <input type="text" name="album" value="<%= songFields.album || '' %>" placeholder="Tên album (không bắt buộc)">
             </div>
 
             <!-- Upload MP3 -->
@@ -391,18 +398,20 @@
             <div class="form-group">
               <label>Tag Hot</label>
               <label style="display:flex;align-items:center;gap:8px;color:var(--gray);margin-bottom:8px;cursor:pointer;">
-                <input type="checkbox" name="is_hot" <%= editSong && Number(editSong.is_hot) ? 'checked' : '' %>>
+                <input type="checkbox" name="is_hot" <%= songFields.is_hot ? 'checked' : '' %>>
                 <span>Đánh dấu là bài Hot</span>
               </label>
-              <input type="text" name="hot_label" value="<%= editSong ? (editSong.hot_label || '') : 'HOT' %>" placeholder="Ví dụ: HOT, Trending, nổi bật">
+              <input type="text" name="hot_label" value="<%= songFields.hot_label || '' %>" placeholder="Ví dụ: HOT, Trending, nổi bật">
             </div>
 
             <!-- Mô tả -->
             <div class="form-group form-full">
               <label>Mô tả</label>
-              <textarea name="description" rows="3" placeholder="Mô tả bài hát..."><%= editSong ? (editSong.description || '') : '' %></textarea>
+              <textarea name="description" rows="3" placeholder="Mô tả bài hát..."><%= songFields.description || '' %></textarea>
             </div>
           </div>
+
+          <%- include('partials/admin-lyrics', { lyrics: lyricsDraft, lyricsError, songFields }) %>
 
           <div style="display:flex;gap:10px;margin-top:4px">
             <button type="button" class="btn btn-green" onclick="submitSongForm()">
@@ -816,7 +825,7 @@ function submitSongForm() {
     return;
   }
 
-  document.getElementById('songForm').submit();
+  document.getElementById('songForm').requestSubmit();
 }
 
 // ── Modal xóa ────────────────────────────────────
@@ -845,6 +854,10 @@ setTimeout(() => {
   });
 }, 4000);
 </script>
+<% if (page === 'songs') { %>
+  <script src="/js/lyrics-format.js"></script>
+  <script src="/js/admin-lyrics.js"></script>
+<% } %>
 
 </body>
 </html>

@@ -227,6 +227,18 @@
       </div>
     </div>
 
+    <section class="player-lyrics" id="playerLyrics" aria-labelledby="playerLyricsTitle" hidden>
+      <div class="player-lyrics-header">
+        <h2 id="playerLyricsTitle" tabindex="-1">Lời bài hát</h2>
+        <span id="playerLyricsType"></span>
+      </div>
+      <div class="player-lyrics-scroll" id="playerLyricsScroll" role="region" aria-label="Nội dung lời bài hát" tabindex="0">
+        <p class="player-lyrics-message" id="playerLyricsStatus" role="status"></p>
+        <button class="player-lyrics-retry" type="button" id="playerLyricsRetry" hidden>Thử lại</button>
+        <div id="playerLyricsLines"></div>
+      </div>
+    </section>
+
     <div class="now-playing-console">
       <!-- Metadata & Favorite -->
       <div class="now-playing-meta-row">
@@ -308,6 +320,12 @@
 
       <!-- Bottom Secondary Actions -->
       <div class="now-playing-bottom-row">
+        <button type="button" class="modal-secondary-action-btn" id="playerLyricsToggle" aria-expanded="false" aria-controls="playerLyrics">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 6h16M4 12h16M4 18h10"></path>
+          </svg>
+          <span>Lời bài hát</span>
+        </button>
         <button type="button" class="modal-secondary-action-btn" onclick="toggleQueueDrawer()" aria-controls="queueDrawer">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <line x1="8" y1="6" x2="21" y2="6"></line>
@@ -374,3 +392,6 @@
 
 <!-- ══ TOAST NOTIFICATION CONTAINER ═════════════════════════════════ -->
 <div class="app-toast-container" id="toastContainer" aria-live="polite"></div>
+
+<script src="/js/lyrics-format.js"></script>
+<script src="/js/player-lyrics.js"></script>

@@ -17,6 +17,8 @@ app.use(express.static(path.join(__dirname, 'public')));
 const uploadsDir = path.join(__dirname, 'uploads');
 if (fs.existsSync(uploadsDir)) app.use('/uploads', express.static(uploadsDir));
 
+// LRC and plain text can use several bytes per character in a URL-encoded form.
+app.post(['/admin/songs/add', '/admin/songs/edit/:id'], express.urlencoded({ extended: true, limit: '512kb' }));
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
 

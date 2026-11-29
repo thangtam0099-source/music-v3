@@ -1,0 +1,59 @@
+<section class="lyrics-editor" aria-labelledby="lyricsEditorTitle">
+  <div class="lyrics-editor-heading">
+    <div>
+      <h4 id="lyricsEditorTitle">Quản lý lời bài hát</h4>
+      <p id="lyricsSongContext"><%= [songFields.title, songFields.artist].filter(Boolean).join(' · ') || 'Chưa nhập tên bài hát và nghệ sĩ' %></p>
+    </div>
+    <label class="lyrics-editor-visibility">
+      <input type="checkbox" name="lyrics_enabled" value="1" <%= lyrics?.enabled ? 'checked' : '' %>>
+      Hiển thị lời bài hát
+    </label>
+  </div>
+
+  <input type="hidden" name="lyrics_present" value="1" data-configured="<%= lyrics ? 'true' : '' %>">
+  <input type="hidden" name="lyrics_lrclib_id" value="<%= lyrics?.lrclibId || '' %>">
+
+  <div class="lyrics-editor-lookup">
+    <button type="button" class="btn btn-secondary" id="lyricsSearch">Tìm lời bài hát từ LRCLIB</button>
+    <div class="form-group lyrics-editor-duration">
+      <label for="lyricsDuration">Thời lượng bản thu (giây, tùy chọn)</label>
+      <input type="number" id="lyricsDuration" min="1" max="86400" step="any" placeholder="Tự đọc từ file nhạc">
+    </div>
+  </div>
+  <p class="lyrics-editor-feedback" id="lyricsSearchStatus" role="status"></p>
+  <div class="lyrics-search-results" id="lyricsSearchResults" aria-label="Kết quả LRCLIB" hidden></div>
+
+  <div class="lyrics-editor-source">
+    <div class="form-group">
+      <label for="lyricsSource">Nguồn lời bài hát</label>
+      <select name="lyrics_source" id="lyricsSource">
+        <option value="manual" <%= lyrics?.source !== 'lrclib' ? 'selected' : '' %>>Nhập thủ công</option>
+        <option value="lrclib" <%= lyrics?.source === 'lrclib' ? 'selected' : '' %>>LRCLIB</option>
+      </select>
+    </div>
+    <span id="lyricsSourceRecord" class="lyrics-editor-feedback"></span>
+  </div>
+
+  <div class="lyrics-editor-fields">
+    <div class="form-group">
+      <label for="lyricsSynced">Lời đồng bộ (LRC)</label>
+      <textarea name="lyrics_synced" id="lyricsSynced" rows="6" maxlength="20000" spellcheck="false"
+        aria-describedby="lyricsLrcHint lyricsFormatStatus"><%= lyrics?.synced || '' %></textarea>
+      <small id="lyricsLrcHint">Đặt timestamp ở đầu mỗi dòng, ví dụ [00:12.50].</small>
+    </div>
+    <div class="form-group">
+      <label for="lyricsPlain">Lời văn bản</label>
+      <textarea name="lyrics_plain" id="lyricsPlain" rows="6" maxlength="20000"><%= lyrics?.plain || '' %></textarea>
+      <small>Hiển thị khi bài hát chỉ có lời văn bản.</small>
+    </div>
+  </div>
+
+  <p class="lyrics-editor-feedback <%= lyricsError ? 'is-error' : '' %>" id="lyricsFormatStatus" role="status"><%= lyricsError || '' %></p>
+  <div class="lyrics-editor-footer">
+    <button type="button" class="btn btn-outline btn-sm" id="lyricsClear">Xóa lời bài hát</button>
+    <% if (lyrics?.updatedAt) { %>
+      <span>Cập nhật gần nhất <time class="lyrics-editor-time" datetime="<%= lyrics.updatedAt %>"><%= lyrics.updatedAt %></time></span>
+    <% } %>
+    <span id="lyricsEditStatus" role="status"></span>
+  </div>
+</section>

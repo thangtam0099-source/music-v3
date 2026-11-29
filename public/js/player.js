@@ -68,6 +68,11 @@
   let isMuted = false;
   let currentTrackData = null;
   let pageRequest;
+  const lyrics = window.createPlayerLyrics?.(nowPlayingModal, audio, time => {
+    if (!Number.isFinite(audio.duration) || audio.duration <= 0 || time >= audio.duration) return;
+    seekTo(time / audio.duration * 100);
+    if (audio.paused) togglePlay();
+  });
 
   // Local likes set
   let likedSongIds = new Set();
@@ -253,6 +258,7 @@
       audio.src = song.src;
       audio.load();
     }
+    lyrics?.trackChanged(song.id);
 
     audio.play().then(() => {
       isPlaying = true;
@@ -773,6 +779,7 @@
 
   function closeNowPlayingModal() {
     if (!nowPlayingModal?.classList.contains('open')) return;
+    lyrics?.close();
     nowPlayingModal.classList.remove('open');
     document.body.classList.remove('modal-open');
     if (artworkRequest) {
@@ -865,12 +872,13 @@
         nowPlayingModal.querySelector('.add-btn').focus();
       } else if (document.getElementById('queueDrawer')?.classList.contains('open')) {
         closeQueueDrawer();
-      } else {
+      } else if (!lyrics?.close(true)) {
         closeNowPlayingModal();
       }
       return;
     }
     if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+    if (e.target.closest?.('#playerLyrics') && ['Space', 'ArrowRight', 'ArrowLeft'].includes(e.code)) return;
 
     if (e.code === 'Space') {
       if (e.target.closest('#nowPlayingModal button')) return;

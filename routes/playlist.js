@@ -1,6 +1,6 @@
 const express = require('express');
 const router  = express.Router();
-const { db, parseSongIds } = require('../database/db');
+const { db, parseSongIds, songColumns } = require('../database/db');
 const { requireLogin }     = require('../middleware/auth');
 
 router.use(requireLogin);
@@ -13,7 +13,7 @@ async function getSettings() {
 // Lấy bài hát đầy đủ từ danh sách id
 async function hydrateSongs(songIds) {
   if (!songIds.length) return [];
-  const { rows } = await db.execute('SELECT * FROM music');
+  const { rows } = await db.execute(`SELECT ${songColumns} FROM music`);
   return songIds.map(id => rows.find(s => Number(s.id) === id)).filter(Boolean);
 }
 
@@ -23,7 +23,7 @@ router.get('/', async (req, res) => {
   const { rows: playlists } = await db.execute(
     'SELECT * FROM playlists WHERE user_id = ? ORDER BY created_at DESC', [userId]
   );
-  const { rows: allMusic } = await db.execute('SELECT * FROM music');
+  const { rows: allMusic } = await db.execute(`SELECT ${songColumns} FROM music`);
   const settings = await getSettings();
 
   const enriched = await Promise.all(playlists.map(async pl => {
@@ -62,7 +62,7 @@ router.get('/:id', async (req, res) => {
 
   const songIds = parseSongIds(playlist.song_ids);
   const songs   = await hydrateSongs(songIds);
-  const { rows: allMusic } = await db.execute('SELECT * FROM music');
+  const { rows: allMusic } = await db.execute(`SELECT ${songColumns} FROM music`);
   const notInPlaylist = allMusic.filter(s => !songIds.includes(Number(s.id)));
   const settings = await getSettings();
 

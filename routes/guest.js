@@ -1,6 +1,20 @@
 const express = require('express');
 const router  = express.Router();
-const { db }  = require('../database/db');
+const { db, songColumns } = require('../database/db');
+const { lyricsForListener } = require('../services/song-lyrics');
+
+router.get('/api/songs/:id/lyrics', async (req, res, next) => {
+  res.set('Cache-Control', 'private, no-cache');
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id < 1) return res.status(404).json({ status: 'missing' });
+  try {
+    const { rows } = await db.execute('SELECT lyrics_config FROM music WHERE id = ?', [id]);
+    if (!rows[0]) return res.status(404).json({ status: 'missing' });
+    res.json(lyricsForListener(rows[0].lyrics_config));
+  } catch (error) {
+    next(error);
+  }
+});
 
 // Gợi ý nhanh dùng chung dữ liệu bài hát với tìm kiếm trang chủ.
 router.get('/api/search-suggestions', async (req, res, next) => {
@@ -43,7 +57,7 @@ router.get('/api/search-suggestions', async (req, res, next) => {
 
 async function getAlbumSongs(albumId) {
   const { rows } = await db.execute(
-    `SELECT m.* FROM album_songs a JOIN music m ON m.id = a.song_id
+    `SELECT ${songColumns} FROM album_songs a JOIN music m ON m.id = a.song_id
      WHERE a.album_id = ? ORDER BY a.position ASC, m.id ASC`, [albumId]
   );
   return rows;
@@ -71,7 +85,7 @@ router.get('/albums/:id', async (req, res) => {
 
 // Trang Bài hát yêu thích
 router.get('/favorites', async (req, res) => {
-  const { rows: songs } = await db.execute('SELECT * FROM music ORDER BY title COLLATE NOCASE ASC');
+  const { rows: songs } = await db.execute(`SELECT ${songColumns} FROM music ORDER BY title COLLATE NOCASE ASC`);
   const { rows: settingsR } = await db.execute('SELECT * FROM settings WHERE id = 1');
   res.render('favorites', {
     user: req.session.user,
@@ -85,7 +99,7 @@ router.get('/favorites', async (req, res) => {
 router.get('/', async (req, res) => {
   const { q, sort } = req.query;
 
-  let sql    = 'SELECT * FROM music';
+  let sql    = `SELECT ${songColumns} FROM music`;
   let params = [];
 
   if (q && q.trim()) {
