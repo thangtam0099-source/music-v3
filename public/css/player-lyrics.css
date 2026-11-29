@@ -12,12 +12,12 @@
   --lyric-active: #e2faed;
   --lyric-accent: #74d7ac;
   --lyric-highlight: #d4f7e411;
+  --lyric-height: clamp(10rem, 42vh, 28rem);
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   width: 100%;
   min-width: 0;
-  height: clamp(10rem, 42vh, 28rem);
-  height: clamp(10rem, 42dvh, 28rem);
+  height: var(--lyric-height);
   overflow: hidden;
   border: 1px solid var(--lyric-border);
   border-radius: var(--radius-lg);
@@ -38,13 +38,25 @@ html[data-theme="light"] .player-lyrics {
 }
 
 .player-lyrics-header {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: .5rem;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .65rem;
   border-bottom: 1px solid var(--lyric-border);
-  padding: .85rem clamp(.9rem, 3.5vw, 1.5rem);
+  padding: .6rem clamp(.9rem, 3.5vw, 1.5rem);
 }
+
+.player-lyrics-artwork-slot {
+  width: 2.25rem;
+  height: 2.25rem;
+}
+
+.player-lyrics-artwork-slot .now-playing-art-card {
+  border-radius: var(--radius-xs);
+  box-shadow: none;
+}
+
+.player-lyrics-artwork-slot .now-playing-art-placeholder svg { width: 1.15rem; }
 
 .player-lyrics-header h2 {
   font-size: .94rem;
@@ -75,7 +87,7 @@ html[data-theme="light"] .player-lyrics {
 .player-lyrics-scroll.has-synced-lines #playerLyricsLines {
   display: grid;
   gap: .3rem;
-  padding-block-end: 4.25rem;
+  padding-block-end: max(2rem, calc((var(--lyric-height) - 5rem) / 2));
 }
 
 .now-playing-modal .player-lyric-line {
@@ -151,8 +163,14 @@ html[data-theme="light"] .player-lyrics {
 
 @media (min-width: 740px), (min-width: 540px) and (orientation: landscape) {
   .player-lyrics {
-    height: clamp(10rem, 64vh, 34rem);
-    height: clamp(10rem, 64dvh, 34rem);
+    --lyric-height: clamp(10rem, 64vh, 32rem);
+  }
+}
+
+@supports (height: 100dvh) {
+  .player-lyrics { --lyric-height: clamp(10rem, 42dvh, 28rem); }
+  @media (min-width: 740px), (min-width: 540px) and (orientation: landscape) {
+    .player-lyrics { --lyric-height: clamp(10rem, 64dvh, 32rem); }
   }
 }
 

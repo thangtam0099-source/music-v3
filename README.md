@@ -40,6 +40,16 @@ npm start
 
 Mở trình duyệt tại: **http://localhost:3000**
 
+## Lời bài hát đồng bộ
+
+1. Trong **Quản lý bài hát**, mở form thêm hoặc sửa bài. Ở **Quản lý lời bài hát**, chọn **Tìm lời bài hát từ LRCLIB**, mở bản xem trước và đối chiếu album, thời lượng trước khi chọn.
+2. Có thể chỉnh lời đã chọn hoặc nhập thủ công. Dán LRC có timestamp vào **Lời đồng bộ**, hoặc nhập **Lời văn bản**. Bật **Hiển thị lời bài hát** rồi lưu bài. Nút **Xóa lời bài hát** xóa nội dung khi lưu form.
+3. Trong **Đang phát**, chọn **Lời bài hát**. Với lời đồng bộ, nhấn vào một dòng để phát từ timestamp tương ứng.
+
+Tâm Music tự thêm cột lời bài hát khi khởi động với SQLite hoặc Turso. Tìm kiếm LRCLIB dùng API công khai và không yêu cầu cấu hình mới. Lời được đọc từ cơ sở dữ liệu của Tâm Music mỗi lần mở panel hoặc chuyển bài. Khi panel đang mở, các tab cùng trình duyệt làm mới ngay sau khi lưu. Trong phiên khác, panel làm mới khi lấy lại tiêu điểm hoặc tối đa mỗi 20 giây khi đang phát ở tab hiện hành, tùy kết nối.
+
+Chạy `node --test verify/lyrics.test.js` để kiểm tra định dạng LRC, trạng thái lưu và tìm kiếm LRCLIB.
+
 ---
 
 ## Tài khoản mặc định

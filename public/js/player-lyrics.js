@@ -19,7 +19,9 @@
     const kind = panel.querySelector('#playerLyricsType');
     const heading = panel.querySelector('#playerLyricsTitle');
     const toggle = modal.querySelector('#playerLyricsToggle');
-    const label = toggle.querySelector('span');
+    const artworkWrap = modal.querySelector('.now-playing-artwork-wrap');
+    const artwork = modal.querySelector('#nowPlayingArtCard');
+    const artworkSlot = panel.querySelector('.player-lyrics-artwork-slot');
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     let songId;
     let request;
@@ -36,7 +38,6 @@
       lineButtons = [];
       activeIndex = -1;
       scroll.scrollTop = 0;
-      scroll.classList.remove('has-active-line');
       scroll.classList.remove('has-synced-lines');
       retry.hidden = true;
     }
@@ -48,7 +49,6 @@
       lineButtons[activeIndex]?.removeAttribute('aria-current');
       activeIndex = index;
       const current = lineButtons[index];
-      scroll.classList.toggle('has-active-line', Boolean(current));
       if (!current) {
         if (index < 0) scroll.scrollTo({ top: 0, behavior: 'instant' });
         return;
@@ -148,22 +148,24 @@
       else status.textContent = 'Chọn một bài hát để xem lời.';
     }
 
-    function setOpen(open, restoreFocus = false) {
+    function setOpen(open, moveFocus = false) {
       if (open === !panel.hidden) return;
       modal.classList.toggle('lyrics-open', open);
       panel.hidden = !open;
       toggle.setAttribute('aria-expanded', String(open));
-      label.textContent = open ? 'Đóng lời bài hát' : 'Lời bài hát';
+      toggle.setAttribute('aria-label', open ? 'Đóng lời bài hát' : 'Lời bài hát');
       if (open) {
-        heading.focus({ preventScroll: true });
+        artworkSlot.append(artwork);
+        if (moveFocus) heading.focus({ preventScroll: true });
         showTrack();
       } else {
+        artworkWrap.append(artwork);
         clearRequest();
-        if (restoreFocus) toggle.focus({ preventScroll: true });
+        if (moveFocus) toggle.focus({ preventScroll: true });
       }
     }
 
-    toggle.addEventListener('click', () => setOpen(panel.hidden, true));
+    toggle.addEventListener('click', event => setOpen(panel.hidden, event.detail === 0));
     retry.addEventListener('click', () => fetchLyrics());
     for (const event of ['timeupdate', 'seeking', 'seeked', 'loadedmetadata']) {
       audio.addEventListener(event, () => {

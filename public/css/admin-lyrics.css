@@ -68,6 +68,15 @@
   white-space: normal;
 }
 
+.lyrics-editor .btn-secondary {
+  border: 1px solid var(--border-medium);
+  background: var(--bg-surface-elevated);
+  color: var(--text-primary);
+}
+
+.lyrics-editor .btn-secondary:hover { background: var(--bg-surface-hover); }
+.lyrics-editor .btn-secondary:disabled { opacity: .6; cursor: wait; }
+
 .lyrics-search-results {
   display: grid;
   gap: .55rem;

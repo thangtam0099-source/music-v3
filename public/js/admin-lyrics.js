@@ -30,6 +30,7 @@
   let request;
   let measuredSource;
   let measuredDuration;
+  let visibilityChosen = Boolean(form.querySelector('[name="lyrics_present"]').dataset.configured);
 
   function setStatus(element, message, error = false) {
     if (element.textContent !== message) element.textContent = message;
@@ -115,7 +116,8 @@
     recordId.value = result.id;
     // Newly imported lyrics are visible by default. Keep the explicit setting
     // when the Admin is replacing lyrics that have already been configured.
-    if (!form.querySelector('[name="lyrics_present"]').dataset.configured) enabled.checked = true;
+    if (!visibilityChosen) enabled.checked = true;
+    visibilityChosen = true;
     updateSource();
     validate();
     editStatus.textContent = 'Đã chọn kết quả. Lưu bài hát để áp dụng.';
@@ -216,6 +218,7 @@
     });
   }
   for (const field of [synced, plain]) field.addEventListener('input', validate);
+  enabled.addEventListener('change', () => { visibilityChosen = true; });
   source.addEventListener('change', () => {
     updateSource();
     validate();
@@ -232,6 +235,7 @@
     source.value = 'manual';
     recordId.value = '';
     enabled.checked = false;
+    visibilityChosen = false;
     updateSource();
     validate();
     editStatus.textContent = 'Đã bỏ lời trong form. Lưu bài hát để xóa lời đã lưu.';

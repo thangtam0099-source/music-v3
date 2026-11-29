@@ -40,7 +40,7 @@ function saveLyrics(body, existing = null) {
   if (error) return { error, draft };
 
   const lrclibId = draft.source === 'lrclib' ? Number(draft.lrclibId) : null;
-  if (draft.source === 'lrclib' && (!Number.isSafeInteger(lrclibId) || lrclibId < 1)) {
+  if (draft.source === 'lrclib' && (!/^\d+$/.test(draft.lrclibId) || !Number.isSafeInteger(lrclibId) || lrclibId < 1)) {
     return { error: 'Hãy chọn một kết quả LRCLIB hoặc đổi nguồn sang nhập thủ công.', draft };
   }
 

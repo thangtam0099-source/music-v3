@@ -182,34 +182,34 @@ function renderLyricsError(req, res, song, lyrics) {
 // Nhận URL Cloudinary từ client (browser đã upload trực tiếp)
 router.post('/songs/add', requireAdmin, async (req, res, next) => {
   try {
-  const { title, artist, album, description, music_url, image_url, is_hot, hot_label } = req.body;
+    const { title, artist, album, description, music_url, image_url, is_hot, hot_label } = req.body;
 
-  if (!title || !artist)
-    return res.redirect('/admin/songs?message=Thiếu tên bài hoặc ca sĩ');
-  if (!music_url)
-    return res.redirect('/admin/songs?message=Vui lòng upload file mp3');
+    if (!title || !artist)
+      return res.redirect('/admin/songs?message=Thiếu tên bài hoặc ca sĩ');
+    if (!music_url)
+      return res.redirect('/admin/songs?message=Vui lòng upload file mp3');
 
-  const lyrics = saveLyrics(req.body);
-  if (lyrics.error) return await renderLyricsError(req, res, null, lyrics);
+    const lyrics = saveLyrics(req.body);
+    if (lyrics.error) return await renderLyricsError(req, res, null, lyrics);
 
-  const hotFlag = is_hot === 'on' || is_hot === '1' || is_hot === true ? 1 : 0;
-  const label = hotFlag ? (hot_label?.trim() || 'HOT') : null;
+    const hotFlag = is_hot === 'on' || is_hot === '1' || is_hot === true ? 1 : 0;
+    const label = hotFlag ? (hot_label?.trim() || 'HOT') : null;
 
-  await db.execute(
-    `INSERT INTO music (title, artist, album, description, image, music_file, is_hot, hot_label, lyrics_config)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [
-      title.trim(), artist.trim(),
-      album?.trim()       || null,
-      description?.trim() || null,
-      image_url || null,
-      music_url,
-      hotFlag,
-      label,
-      lyrics.value
-    ]
-  );
-  res.redirect('/admin/songs?message=Đã thêm bài hát thành công!');
+    await db.execute(
+      `INSERT INTO music (title, artist, album, description, image, music_file, is_hot, hot_label, lyrics_config)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        title.trim(), artist.trim(),
+        album?.trim()       || null,
+        description?.trim() || null,
+        image_url || null,
+        music_url,
+        hotFlag,
+        label,
+        lyrics.value
+      ]
+    );
+    res.redirect('/admin/songs?message=Đã thêm bài hát thành công!');
   } catch (error) {
     next(error);
   }
@@ -218,41 +218,41 @@ router.post('/songs/add', requireAdmin, async (req, res, next) => {
 // ── POST /admin/songs/edit/:id ──────────────────
 router.post('/songs/edit/:id', requireAdmin, async (req, res, next) => {
   try {
-  const { rows } = await db.execute('SELECT * FROM music WHERE id = ?', [req.params.id]);
-  const song = rows[0];
-  if (!song) return res.redirect('/admin/songs');
+    const { rows } = await db.execute('SELECT * FROM music WHERE id = ?', [req.params.id]);
+    const song = rows[0];
+    if (!song) return res.redirect('/admin/songs');
 
-  const { title, artist, album, description, music_url, image_url, is_hot, hot_label } = req.body;
+    const { title, artist, album, description, music_url, image_url, is_hot, hot_label } = req.body;
 
-  const lyrics = saveLyrics(req.body, song.lyrics_config);
-  if (lyrics.error) return await renderLyricsError(req, res, song, lyrics);
+    const lyrics = saveLyrics(req.body, song.lyrics_config);
+    if (lyrics.error) return await renderLyricsError(req, res, song, lyrics);
 
-  const hotFlag = is_hot === 'on' || is_hot === '1' || is_hot === true ? 1 : 0;
-  const label = hotFlag ? (hot_label?.trim() || 'HOT') : null;
+    const hotFlag = is_hot === 'on' || is_hot === '1' || is_hot === true ? 1 : 0;
+    const label = hotFlag ? (hot_label?.trim() || 'HOT') : null;
 
-  await db.execute(
-    `UPDATE music SET title=?, artist=?, album=?, description=?, image=?, music_file=?, is_hot=?, hot_label=?,
-       lyrics_config=CASE WHEN ? THEN ? ELSE lyrics_config END WHERE id=?`,
-    [
-      title?.trim()       || song.title,
-      artist?.trim()      || song.artist,
-      album?.trim()       || null,
-      description?.trim() || null,
-      image_url  || song.image,
-      music_url  || song.music_file,
-      hotFlag,
-      label,
-      Number(lyrics.value !== song.lyrics_config),
-      lyrics.value,
-      req.params.id
-    ]
-  );
-  // Chỉ dọn file cũ sau khi cập nhật thành công.
-  if (music_url && music_url !== song.music_file) deleteFile(song.music_file);
-  if (image_url && image_url !== song.image) deleteFile(song.image);
+    await db.execute(
+      `UPDATE music SET title=?, artist=?, album=?, description=?, image=?, music_file=?, is_hot=?, hot_label=?,
+         lyrics_config=CASE WHEN ? THEN ? ELSE lyrics_config END WHERE id=?`,
+      [
+        title?.trim()       || song.title,
+        artist?.trim()      || song.artist,
+        album?.trim()       || null,
+        description?.trim() || null,
+        image_url  || song.image,
+        music_url  || song.music_file,
+        hotFlag,
+        label,
+        Number(lyrics.value !== song.lyrics_config),
+        lyrics.value,
+        req.params.id
+      ]
+    );
+    // Chỉ dọn file cũ sau khi cập nhật thành công.
+    if (music_url && music_url !== song.music_file) deleteFile(song.music_file);
+    if (image_url && image_url !== song.image) deleteFile(song.image);
 
-  const changed = lyrics.value !== song.lyrics_config ? `&lyricsUpdated=${Number(song.id)}` : '';
-  res.redirect(`/admin/songs?message=Đã cập nhật bài hát!${changed}`);
+    const changed = lyrics.value !== song.lyrics_config ? `&lyricsUpdated=${Number(song.id)}` : '';
+    res.redirect(`/admin/songs?message=Đã cập nhật bài hát!${changed}`);
   } catch (error) {
     next(error);
   }
