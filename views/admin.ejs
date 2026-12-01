@@ -3,189 +3,10 @@
 <head>
   <%- include('partials/head') %>
   <title>Quản trị hệ thống — Tâm Music</title>
+  <link rel="stylesheet" href="/css/admin.css">
   <% if (page === 'songs') { %><link rel="stylesheet" href="/css/admin-lyrics.css"><% } %>
-  <style>
-    /* ── Admin Dashboard Overrides ── */
-    .admin-layout {
-      display: flex;
-      min-height: 100vh;
-      background: var(--bg-canvas);
-    }
-    .sidebar {
-      width: 250px;
-      background: var(--bg-surface);
-      border-right: 1px solid var(--border-subtle);
-      padding: 24px 16px;
-      display: flex;
-      flex-direction: column;
-      flex-shrink: 0;
-    }
-    .sidebar-logo {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      font-size: 1.15rem;
-      font-weight: 800;
-      color: var(--text-primary);
-      margin-bottom: 24px;
-      padding: 0 8px;
-    }
-    .sidebar-logo img {
-      width: 34px;
-      height: 34px;
-      border-radius: var(--radius-sm);
-      object-fit: cover;
-    }
-    .sidebar-nav {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
-    .nav-label {
-      font-size: 0.72rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      color: var(--text-muted);
-      padding: 10px 12px 6px;
-    }
-    .sidebar .nav-link {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      padding: 10px 14px;
-      border-radius: var(--radius-md);
-      font-size: 0.9rem;
-      font-weight: 600;
-      color: var(--text-secondary);
-      transition: all var(--transition-fast);
-    }
-    .sidebar .nav-link:hover {
-      background: var(--bg-surface-hover);
-      color: var(--text-primary);
-    }
-    .sidebar .nav-link.active {
-      background: var(--accent-light);
-      color: var(--accent);
-    }
-    .sidebar .nav-link svg {
-      width: 18px;
-      height: 18px;
-      fill: currentColor;
-    }
-    .sidebar-user {
-      margin-top: auto;
-      padding: 14px;
-      background: var(--bg-surface-elevated);
-      border-radius: var(--radius-md);
-      font-size: 0.82rem;
-      color: var(--text-muted);
-      border: 1px solid var(--border-subtle);
-    }
-    .sidebar-user strong {
-      display: block;
-      color: var(--text-primary);
-      font-size: 0.9rem;
-    }
-    .admin-main {
-      flex: 1;
-      padding: 32px 40px;
-      overflow-y: auto;
-      max-width: 1400px;
-    }
-    /* ── Upload zone ── */
-    .upload-zone {
-      border: 2px dashed var(--border-medium);
-      border-radius: var(--radius-md);
-      padding: 24px;
-      text-align: center;
-      cursor: pointer;
-      transition: all var(--transition-fast);
-      position: relative;
-      background: var(--bg-surface-elevated);
-    }
-    .upload-zone:hover, .upload-zone.dragover {
-      border-color: var(--accent);
-      background: var(--accent-light);
-    }
-    .upload-zone input[type=file] {
-      position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
-    }
-    .upload-zone .zone-label { font-size: 0.88rem; color: var(--text-secondary); pointer-events: none; }
-    .upload-zone .zone-label strong { color: var(--accent); }
-
-    /* ── Upload progress ── */
-    .upload-progress {
-      display: none;
-      margin-top: 10px;
-      background: var(--bg-surface-elevated);
-      border-radius: var(--radius-pill);
-      overflow: hidden;
-      height: 6px;
-    }
-    .upload-progress-bar {
-      height: 100%;
-      background: var(--accent);
-      width: 0%;
-      transition: width 0.2s;
-    }
-    .upload-status {
-      font-size: 0.8rem;
-      margin-top: 6px;
-      color: var(--text-muted);
-      display: none;
-    }
-    .upload-status.ok    { color: var(--accent); }
-    .upload-status.error { color: var(--danger); }
-
-    /* ── Preview ── */
-    .upload-preview { margin-top: 8px; border-radius: var(--radius-md); overflow: hidden; max-height: 140px; }
-    .upload-preview img { width: 100%; height: 140px; object-fit: cover; }
-
-    .current-file {
-      font-size: 0.78rem; color: var(--text-secondary);
-      background: var(--bg-surface-elevated); padding: 4px 10px;
-      border-radius: var(--radius-xs); margin-top: 6px; display: inline-flex;
-      align-items: center; gap: 6px;
-    }
-
-    /* Settings upload */
-    .setting-upload-zone { margin-top: 8px; }
-    .upload-form { display: flex; gap: 8px; align-items: flex-start; flex-direction: column; }
-    .form-row {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-      gap: 16px;
-    }
-    .form-group {
-      margin-bottom: 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-    .form-group label {
-      font-size: 0.84rem;
-      font-weight: 600;
-      color: var(--text-secondary);
-    }
-    .form-group input, .form-group textarea, .form-group select {
-      padding: 10px 14px;
-      border-radius: var(--radius-md);
-      border: 1px solid var(--border-medium);
-      background: var(--bg-surface-elevated);
-      color: var(--text-primary);
-      font-size: 0.92rem;
-      outline: none;
-      font-family: inherit;
-    }
-    .form-group input:focus, .form-group textarea:focus, .form-group select:focus {
-      border-color: var(--accent);
-      box-shadow: 0 0 0 3px var(--accent-light);
-    }
-  </style>
 </head>
-<body class="app-body">
+<body class="app-body admin-body">
 
 <%
   // Cloudinary config truyền từ server (không expose secret)
@@ -202,47 +23,47 @@
 <div class="admin-layout">
 
 <!-- ══ SIDEBAR ══════════════════════════════════ -->
-<aside class="sidebar">
+<aside class="admin-sidebar">
   <div class="sidebar-logo">
     <% if (settings.logo) { %>
       <img src="<%= settings.logo %>" alt="Logo">
     <% } else { %>
       <span style="font-size:1.6rem">🎵</span>
     <% } %>
-    <span>Music Admin</span>
+    <span>Tâm Music Admin</span>
   </div>
 
-  <nav class="sidebar-nav">
+  <nav class="sidebar-nav" aria-label="Quản trị">
     <div class="nav-label">Quản lý</div>
 
-    <a href="/admin" class="nav-link <%= page === 'dashboard' ? 'active' : '' %>">
+    <a href="/admin" class="nav-link"<% if (page === 'dashboard') { %> aria-current="page"<% } %>>
       <svg viewBox="0 0 24 24"><path d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z"/></svg>
       Dashboard
     </a>
 
-    <a href="/admin/songs" class="nav-link <%= page === 'songs' ? 'active' : '' %>">
+    <a href="/admin/songs" class="nav-link"<% if (page === 'songs') { %> aria-current="page"<% } %>>
       <svg viewBox="0 0 24 24"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>
       Quản lý nhạc
     </a>
 
-    <a href="/admin/albums" class="nav-link <%= page === 'albums' ? 'active' : '' %>">
+    <a href="/admin/albums" class="nav-link"<% if (page === 'albums') { %> aria-current="page"<% } %>>
       <span style="font-size:1.15rem;width:20px;text-align:center">💿</span>
       Quản lý album
     </a>
 
-    <a href="/admin/settings" class="nav-link <%= page === 'settings' ? 'active' : '' %>">
+    <a href="/admin/settings" class="nav-link"<% if (page === 'settings') { %> aria-current="page"<% } %>>
       <svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>
       Cài đặt giao diện
     </a>
 
-    <div class="nav-label" style="margin-top:12px">Tài khoản</div>
+    <div class="nav-label nav-account">Tài khoản</div>
 
-    <a href="/" class="nav-link" target="_blank">
+    <a href="/" class="nav-link" target="_blank" rel="noopener">
       <svg viewBox="0 0 24 24"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg>
-      Xem trang Guest
+      Xem trang nghe nhạc
     </a>
 
-    <a href="/logout" class="nav-link" style="color:#fc8181">
+    <a href="/logout" class="nav-link nav-logout">
       <svg viewBox="0 0 24 24"><path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z"/></svg>
       Đăng xuất
     </a>
@@ -258,18 +79,18 @@
 <main class="admin-main">
 
   <% if (message) { %>
-    <div class="alert alert-success" style="margin-bottom:20px"><%= message %></div>
+    <div class="alert alert-success" role="status"><%= message %></div>
   <% } %>
   <% if (error) { %>
-    <div class="alert alert-error" style="margin-bottom:20px"><%= error %></div>
+    <div class="alert alert-error" role="alert"><%= error %></div>
   <% } %>
 
   <!-- ════ DASHBOARD ════ -->
   <% if (page === 'dashboard') { %>
-    <div class="page-title">
+    <h1 class="page-title">
       <svg style="width:28px;height:28px;fill:#1DB954" viewBox="0 0 24 24"><path d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z"/></svg>
       Dashboard
-    </div>
+    </h1>
     <div class="stats-grid">
       <div class="stat-card">
         <div class="label">🎵 Tổng bài hát</div>
@@ -285,19 +106,27 @@
         <h3>🕐 Bài hát mới nhất</h3>
         <a href="/admin/songs" class="btn btn-outline btn-sm">Xem tất cả</a>
       </div>
-      <div class="table-wrap">
+      <div class="table-wrap admin-table-wrap">
         <table>
-          <thead><tr><th>Ảnh</th><th>Tên bài</th><th>Ca sĩ</th><th>Ngày thêm</th></tr></thead>
+          <thead><tr><th scope="col">Bài hát</th><th scope="col" class="admin-table-detail">Ca sĩ</th><th scope="col" class="admin-table-detail">Ngày thêm</th></tr></thead>
           <tbody>
             <% if (recentSongs.length === 0) { %>
-              <tr><td colspan="4" style="text-align:center;color:var(--gray);padding:24px">Chưa có bài hát nào</td></tr>
+              <tr><td colspan="3" class="admin-empty">Chưa có bài hát nào</td></tr>
             <% } %>
             <% recentSongs.forEach(s => { %>
             <tr>
-              <td><% if (s.image) { %><img class="thumb-sm" src="<%= s.image %>" alt=""><% } else { %><div class="thumb-placeholder">🎵</div><% } %></td>
-              <td><strong><%= s.title %></strong></td>
-              <td style="color:var(--gray)"><%= s.artist %></td>
-              <td style="color:var(--gray);font-size:0.8rem"><%= new Date(s.created_at).toLocaleDateString('vi-VN') %></td>
+              <% const addedAt = new Date(s.created_at).toLocaleDateString('vi-VN'); %>
+              <td>
+                <div class="admin-list-item">
+                  <% if (s.image) { %><img class="admin-thumb" src="<%= s.image %>" alt="" width="44" height="44" loading="lazy"><% } else { %><span class="admin-thumb admin-thumb-placeholder" aria-hidden="true">🎵</span><% } %>
+                  <div class="admin-item-text">
+                    <strong title="<%= s.title %>"><%= s.title %></strong>
+                    <small class="admin-table-compact"><%= [s.artist, addedAt].filter(Boolean).join(' · ') %></small>
+                  </div>
+                </div>
+              </td>
+              <td class="admin-table-detail"><%= s.artist %></td>
+              <td class="admin-table-detail admin-table-date"><%= addedAt %></td>
             </tr>
             <% }) %>
           </tbody>
@@ -314,12 +143,12 @@
       is_hot: Number(editSong?.is_hot), hot_label: editSong ? editSong.hot_label : 'HOT',
       description: editSong?.description
     }; %>
-    <div class="page-title">
+    <h1 class="page-title">
       <svg style="width:28px;height:28px;fill:#1DB954" viewBox="0 0 24 24"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>
       Quản lý bài hát
-    </div>
+    </h1>
 
-    <div class="card" style="margin-bottom:24px">
+    <div class="card admin-editor">
       <div class="card-header">
         <h3><%= editSong ? '✏️ Chỉnh sửa bài hát' : '➕ Thêm bài hát mới' %></h3>
         <% if (editSong) { %><a href="/admin/songs" class="btn btn-secondary btn-sm">✕ Hủy</a><% } %>
@@ -342,25 +171,25 @@
           <div class="form-row">
             <!-- Tên bài -->
             <div class="form-group">
-              <label>Tên bài hát *</label>
-              <input type="text" name="title" required value="<%= songFields.title || '' %>" placeholder="Nhập tên bài hát...">
+              <label for="songTitle">Tên bài hát *</label>
+              <input id="songTitle" type="text" name="title" required value="<%= songFields.title || '' %>" placeholder="Nhập tên bài hát...">
             </div>
 
             <!-- Ca sĩ -->
             <div class="form-group">
-              <label>Ca sĩ *</label>
-              <input type="text" name="artist" required value="<%= songFields.artist || '' %>" placeholder="Nhập tên ca sĩ...">
+              <label for="songArtist">Ca sĩ *</label>
+              <input id="songArtist" type="text" name="artist" required value="<%= songFields.artist || '' %>" placeholder="Nhập tên ca sĩ...">
             </div>
 
             <!-- Album -->
             <div class="form-group">
-              <label>Album</label>
-              <input type="text" name="album" value="<%= songFields.album || '' %>" placeholder="Tên album (không bắt buộc)">
+              <label for="songAlbum">Album</label>
+              <input id="songAlbum" type="text" name="album" value="<%= songFields.album || '' %>" placeholder="Tên album (không bắt buộc)">
             </div>
 
             <!-- Upload MP3 -->
             <div class="form-group">
-              <label>File MP3 <%= editSong ? '(để trống nếu không đổi)' : '*' %></label>
+              <label for="mp3Input">File MP3 <%= editSong ? '(để trống nếu không đổi)' : '*' %></label>
               <div class="upload-zone" id="mp3Zone">
                 <input type="file" accept=".mp3" id="mp3Input" onchange="uploadFile(this, 'music', 'mp3Zone', 'musicUrl', 'mp3Status')">
                 <div class="zone-label">
@@ -377,7 +206,7 @@
 
             <!-- Upload Ảnh bìa -->
             <div class="form-group">
-              <label>Ảnh bìa</label>
+              <label for="imgInput">Ảnh bìa</label>
               <div class="upload-zone" id="imgZone">
                 <input type="file" accept=".jpg,.jpeg,.png,.webp" id="imgInput" onchange="uploadFile(this, 'image', 'imgZone', 'imageUrl', 'imgStatus')">
                 <div class="zone-label">
@@ -388,7 +217,7 @@
               <div class="upload-progress" id="imgProgress"><div class="upload-progress-bar" id="imgBar"></div></div>
               <div class="upload-status" id="imgStatus"></div>
               <% if (editSong && editSong.image) { %>
-                <div class="upload-preview"><img src="<%= editSong.image %>" id="imgPreview"></div>
+                <div class="upload-preview"><img src="<%= editSong.image %>" id="imgPreview" alt="Ảnh bìa bài hát"></div>
               <% } else { %>
                 <div id="imgPreviewWrap"></div>
               <% } %>
@@ -396,24 +225,24 @@
 
             <!-- Tag Hot -->
             <div class="form-group">
-              <label>Tag Hot</label>
-              <label style="display:flex;align-items:center;gap:8px;color:var(--gray);margin-bottom:8px;cursor:pointer;">
+              <span class="admin-field-label">Tag Hot</span>
+              <label class="admin-check-label">
                 <input type="checkbox" name="is_hot" <%= songFields.is_hot ? 'checked' : '' %>>
                 <span>Đánh dấu là bài Hot</span>
               </label>
-              <input type="text" name="hot_label" value="<%= songFields.hot_label || '' %>" placeholder="Ví dụ: HOT, Trending, nổi bật">
+              <input aria-label="Nhãn bài hát nổi bật" type="text" name="hot_label" value="<%= songFields.hot_label || '' %>" placeholder="Ví dụ: HOT, Trending, nổi bật">
             </div>
 
             <!-- Mô tả -->
             <div class="form-group form-full">
-              <label>Mô tả</label>
-              <textarea name="description" rows="3" placeholder="Mô tả bài hát..."><%= songFields.description || '' %></textarea>
+              <label for="songDescription">Mô tả</label>
+              <textarea id="songDescription" name="description" rows="3" placeholder="Mô tả bài hát..."><%= songFields.description || '' %></textarea>
             </div>
           </div>
 
           <%- include('partials/admin-lyrics', { lyrics: lyricsDraft, lyricsVersion, lyricsError, lyricsHasConflict, songFields, editSong }) %>
 
-          <div style="display:flex;gap:10px;margin-top:4px">
+          <div class="action-row form-actions">
             <button type="button" class="btn btn-green" onclick="submitSongForm()">
               <%= editSong ? '💾 Lưu thay đổi' : '➕ Thêm bài hát' %>
             </button>
@@ -430,31 +259,35 @@
       <div class="card-header">
         <h3>📋 Danh sách bài hát (<%= songs.length %>)</h3>
       </div>
-      <div class="table-wrap">
+      <div class="table-wrap admin-table-wrap">
         <table>
           <thead>
-            <tr><th>Ảnh</th><th>Tên bài</th><th>Ca sĩ</th><th>Album</th><th>Ngày thêm</th><th>Thao tác</th></tr>
+            <tr><th scope="col">Bài hát</th><th scope="col" class="admin-table-detail">Ca sĩ</th><th scope="col" class="admin-table-detail">Album</th><th scope="col" class="admin-table-detail">Ngày thêm</th><th scope="col" class="admin-table-actions">Thao tác</th></tr>
           </thead>
           <tbody>
             <% if (songs.length === 0) { %>
-              <tr><td colspan="6" style="text-align:center;color:var(--gray);padding:32px">Chưa có bài hát nào. Hãy thêm bài đầu tiên!</td></tr>
+              <tr><td colspan="5" class="admin-empty">Chưa có bài hát nào. Hãy thêm bài đầu tiên!</td></tr>
             <% } %>
             <% songs.forEach(s => { %>
             <tr>
-              <td><% if (s.image) { %><img class="thumb-sm" src="<%= s.image %>" alt=""><% } else { %><div class="thumb-placeholder">🎵</div><% } %></td>
+              <% const addedAt = new Date(s.created_at).toLocaleDateString('vi-VN'); %>
               <td>
-                <strong><%= s.title %></strong>
-                <% if (Number(s.is_hot)) { %>
-                  <div style="margin-top:6px"><span style="display:inline-block;background:rgba(255,170,0,.14);color:#ffb648;border:1px solid rgba(255,170,0,.35);padding:4px 8px;border-radius:999px;font-size:0.72rem;font-weight:700"><%= s.hot_label || 'HOT' %></span></div>
-                <% } %>
+                <div class="admin-list-item">
+                  <% if (s.image) { %><img class="admin-thumb" src="<%= s.image %>" alt="" width="44" height="44" loading="lazy"><% } else { %><span class="admin-thumb admin-thumb-placeholder" aria-hidden="true">🎵</span><% } %>
+                  <div class="admin-item-text">
+                    <strong title="<%= s.title %>"><%= s.title %></strong>
+                    <% if (Number(s.is_hot)) { %><span class="admin-hot-label"><%= s.hot_label || 'HOT' %></span><% } %>
+                    <small class="admin-table-compact"><%= [s.artist, s.album, addedAt].filter(Boolean).join(' · ') %></small>
+                  </div>
+                </div>
               </td>
-              <td style="color:var(--gray)"><%= s.artist %></td>
-              <td style="color:var(--gray);font-size:0.82rem"><%= s.album || '—' %></td>
-              <td style="color:var(--gray);font-size:0.8rem;white-space:nowrap"><%= new Date(s.created_at).toLocaleDateString('vi-VN') %></td>
-              <td>
+              <td class="admin-table-detail"><%= s.artist %></td>
+              <td class="admin-table-detail"><%= s.album || '—' %></td>
+              <td class="admin-table-detail admin-table-date"><%= addedAt %></td>
+              <td class="admin-table-actions">
                 <div class="action-row">
-                  <a href="/admin/songs/edit/<%= s.id %>" class="btn btn-secondary btn-sm">✏️ Sửa</a>
-                  <button class="btn btn-danger btn-sm" onclick="confirmDelete(<%= s.id %>, '<%= s.title.replace(/'/g, "\\'") %>')">🗑️ Xóa</button>
+                  <a href="/admin/songs/edit/<%= s.id %>" class="btn btn-secondary btn-sm">Sửa</a>
+                  <button type="button" class="btn btn-ghost-danger btn-sm" data-song-id="<%= s.id %>" data-song-name="<%= s.title %>" onclick="confirmDelete(this)">Xóa</button>
                 </div>
               </td>
             </tr>
@@ -465,30 +298,28 @@
     </div>
 
     <!-- Modal xóa -->
-    <div class="modal-overlay" id="deleteModal">
-      <div class="modal" style="max-width:420px">
-        <div class="modal-header">
-          <h3>🗑️ Xác nhận xóa bài hát</h3>
-          <button class="close-btn" onclick="closeModal()">✕</button>
-        </div>
-        <div class="modal-danger-body">
-          <p>Bạn có chắc muốn xóa bài hát <strong id="deleteSongName"></strong>?</p>
-          <small>⚠️ File mp3 và ảnh bìa sẽ bị xóa vĩnh viễn.</small>
-        </div>
-        <form id="deleteForm" method="POST">
-          <div class="modal-footer">
-            <button type="submit" class="btn btn-danger">🗑️ Xóa</button>
-            <button type="button" class="btn btn-secondary" onclick="closeModal()">Hủy</button>
-          </div>
-        </form>
+    <dialog class="admin-delete-dialog" id="deleteModal" aria-labelledby="deleteSongHeading">
+      <div class="modal-header">
+        <h2 class="modal-title" id="deleteSongHeading">Xác nhận xóa bài hát</h2>
+        <button type="button" class="modal-close-btn" aria-label="Đóng" onclick="this.closest('dialog').close()">✕</button>
       </div>
-    </div>
+      <div class="modal-body">
+        <p>Bạn có chắc muốn xóa bài hát <strong id="deleteSongName"></strong>?</p>
+        <small>⚠️ File mp3 và ảnh bìa sẽ bị xóa vĩnh viễn.</small>
+      </div>
+      <form id="deleteForm" method="POST">
+        <div class="modal-footer">
+          <button type="submit" class="btn btn-danger">🗑️ Xóa</button>
+          <button type="button" class="btn btn-secondary" autofocus onclick="this.closest('dialog').close()">Hủy</button>
+        </div>
+      </form>
+    </dialog>
   <% } %>
 
   <!-- ════ QUẢN LÝ ALBUM ════ -->
   <% if (page === 'albums') { %>
-    <div class="page-title"><span style="font-size:1.6rem">💿</span> Quản lý album</div>
-    <div class="card" style="margin-bottom:24px">
+    <h1 class="page-title"><span aria-hidden="true">💿</span> Quản lý album</h1>
+    <div class="card admin-editor">
       <div class="card-header">
         <h3><%= editAlbum ? '✏️ Chỉnh sửa album' : '➕ Thêm album mới' %></h3>
         <% if (editAlbum) { %><a href="/admin/albums" class="btn btn-secondary btn-sm">✕ Hủy</a><% } %>
@@ -497,37 +328,81 @@
         <form action="<%= editAlbum ? '/admin/albums/edit/' + editAlbum.id : '/admin/albums/add' %>" method="POST">
           <input type="hidden" name="thumbnail_url" id="albumImageUrl" value="<%= editAlbum ? (editAlbum.thumbnail || '') : '' %>">
           <div class="form-row">
-            <div class="form-group"><label>Tên album *</label><input type="text" name="name" required maxlength="120" value="<%= editAlbum ? editAlbum.name : '' %>" placeholder="Nhập tên album..."></div>
-            <div class="form-group"><label>Mô tả</label><textarea name="description" rows="2" placeholder="Mô tả ngắn về album..."><%= editAlbum ? (editAlbum.description || '') : '' %></textarea></div>
+            <div class="form-group"><label for="albumName">Tên album *</label><input id="albumName" type="text" name="name" required maxlength="120" value="<%= editAlbum ? editAlbum.name : '' %>" placeholder="Nhập tên album..."></div>
+            <div class="form-group"><label for="albumDescription">Mô tả</label><textarea id="albumDescription" name="description" rows="2" placeholder="Mô tả ngắn về album..."><%= editAlbum ? (editAlbum.description || '') : '' %></textarea></div>
             <div class="form-group">
-              <label>Thumbnail album</label>
-              <div class="upload-zone" id="albumImageZone"><input type="file" accept=".jpg,.jpeg,.png,.webp" onchange="uploadSettingFile(this,'albumImageUrl','albumImageZone','albumImagePreview','albumImageStatus')"><div class="zone-label">🖼️ Chọn ảnh thumbnail</div></div>
+              <label for="albumImageInput">Ảnh bìa album</label>
+              <div class="upload-zone" id="albumImageZone"><input id="albumImageInput" type="file" accept=".jpg,.jpeg,.png,.webp" onchange="uploadSettingFile(this,'albumImageUrl','albumImageZone','albumImagePreview','albumImageStatus')"><div class="zone-label">🖼️ Chọn ảnh bìa</div></div>
               <div class="upload-progress" id="albumImageProgress"><div class="upload-progress-bar" id="albumImageBar"></div></div><div class="upload-status" id="albumImageStatus"></div>
-              <div class="upload-preview" id="albumImagePreview"><% if (editAlbum && editAlbum.thumbnail) { %><img src="<%= editAlbum.thumbnail %>" alt="Thumbnail album"><% } %></div>
+              <div class="upload-preview" id="albumImagePreview"><% if (editAlbum && editAlbum.thumbnail) { %><img src="<%= editAlbum.thumbnail %>" alt="Ảnh bìa album"><% } %></div>
             </div>
           </div>
-          <div class="form-group album-song-picker"><label>Danh sách bài hát</label><div class="album-song-options">
-            <% if (songs.length === 0) { %><p style="color:var(--gray)">Chưa có bài hát. Hãy thêm bài hát trước.</p><% } %>
-            <% songs.forEach(song => { %><label class="album-song-option"><input type="checkbox" name="songIds" value="<%= song.id %>" <%= editAlbum && editAlbum.songIds.includes(Number(song.id)) ? 'checked' : '' %>><% if (song.image) { %><img src="<%= song.image %>" alt=""><% } else { %><span class="thumb-placeholder">🎵</span><% } %><span><strong><%= song.title %></strong><small><%= song.artist %></small></span></label><% }) %>
-          </div></div>
+          <fieldset class="album-song-picker">
+            <legend>Chọn bài hát cho album</legend>
+            <% if (songs.length === 0) { %>
+              <p class="admin-empty">Chưa có bài hát để chọn.</p>
+            <% } else { %>
+              <div class="album-song-options" tabindex="0" role="region" aria-label="Danh sách bài hát">
+                <% songs.forEach(song => { %>
+                  <label class="album-song-option">
+                    <input type="checkbox" name="songIds" value="<%= song.id %>" <%= editAlbum && editAlbum.songIds.includes(Number(song.id)) ? 'checked' : '' %>>
+                    <% if (song.image) { %><img class="admin-thumb" src="<%= song.image %>" alt="" width="44" height="44" loading="lazy"><% } else { %><span class="admin-thumb admin-thumb-placeholder" aria-hidden="true">🎵</span><% } %>
+                    <span class="admin-item-text">
+                      <strong title="<%= song.title %>"><%= song.title %></strong>
+                      <small><%= song.artist %></small>
+                    </span>
+                  </label>
+                <% }) %>
+              </div>
+            <% } %>
+          </fieldset>
           <button type="submit" class="btn btn-green"><%= editAlbum ? '💾 Lưu album' : '➕ Tạo album' %></button>
         </form>
       </div>
     </div>
-    <div class="card"><div class="card-header"><h3>📋 Danh sách album (<%= albums.length %>)</h3></div><div class="table-wrap"><table><thead><tr><th>Ảnh</th><th>Tên album</th><th>Số bài</th><th>Thao tác</th></tr></thead><tbody>
-      <% if (albums.length === 0) { %><tr><td colspan="4" style="text-align:center;color:var(--gray);padding:32px">Chưa có album nào.</td></tr><% } %>
-      <% albums.forEach(album => { %><tr><td><% if (album.thumbnail) { %><img class="thumb-sm" src="<%= album.thumbnail %>" alt=""><% } else { %><div class="thumb-placeholder">💿</div><% } %></td><td><strong><%= album.name %></strong></td><td><%= album.songCount %> bài</td><td><div class="action-row"><a href="/admin/albums/edit/<%= album.id %>" class="btn btn-secondary btn-sm">✏️ Sửa</a><form action="/admin/albums/delete/<%= album.id %>" method="POST" onsubmit="return confirm('Xóa album này?')"><button class="btn btn-danger btn-sm">🗑️ Xóa</button></form></div></td></tr><% }) %>
-    </tbody></table></div></div>
+    <div class="card">
+      <div class="card-header"><h3>📋 Danh sách album (<%= albums.length %>)</h3></div>
+      <div class="table-wrap admin-table-wrap">
+        <table>
+          <thead><tr><th scope="col">Album</th><th scope="col" class="admin-table-detail">Số bài</th><th scope="col" class="admin-table-actions">Thao tác</th></tr></thead>
+          <tbody>
+            <% if (albums.length === 0) { %><tr><td colspan="3" class="admin-empty">Chưa có album nào.</td></tr><% } %>
+            <% albums.forEach(album => { %>
+              <tr>
+                <td>
+                  <div class="admin-list-item">
+                    <% if (album.thumbnail) { %><img class="admin-thumb" src="<%= album.thumbnail %>" alt="" width="44" height="44" loading="lazy"><% } else { %><span class="admin-thumb admin-thumb-placeholder" aria-hidden="true">💿</span><% } %>
+                    <div class="admin-item-text">
+                      <strong title="<%= album.name %>"><%= album.name %></strong>
+                      <small class="admin-table-compact"><%= album.songCount %> bài</small>
+                    </div>
+                  </div>
+                </td>
+                <td class="admin-table-detail"><%= album.songCount %> bài</td>
+                <td class="admin-table-actions">
+                  <div class="action-row">
+                    <a href="/admin/albums/edit/<%= album.id %>" class="btn btn-secondary btn-sm">Sửa</a>
+                    <form action="/admin/albums/delete/<%= album.id %>" method="POST" onsubmit="return confirm('Xóa album này?')">
+                      <button class="btn btn-ghost-danger btn-sm">Xóa</button>
+                    </form>
+                  </div>
+                </td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    </div>
   <% } %>
 
   <!-- ════ CÀI ĐẶT GIAO DIỆN ════ -->
   <% if (page === 'settings') { %>
-    <div class="page-title">
+    <h1 class="page-title">
       <svg style="width:28px;height:28px;fill:#1DB954" viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>
       Cài đặt giao diện
-    </div>
+    </h1>
 
-    <div class="alert alert-info" style="margin-bottom:20px">
+    <div class="alert alert-info">
       💡 Sau khi cập nhật, khách chỉ cần F5 để thấy thay đổi.
     </div>
 
@@ -542,14 +417,14 @@
 
         <!-- Logo -->
         <div class="setting-card">
-          <div class="preview" id="logoPreview">
-            <% if (settings.logo) { %><img src="<%= settings.logo %>" alt="Logo" style="object-fit:contain"><% } else { %><span class="no-img">🎵</span><% } %>
+          <div class="preview" id="logoPreview" data-image-fit="contain">
+            <% if (settings.logo) { %><img src="<%= settings.logo %>" alt="Logo website"><% } else { %><span class="no-img">🎵</span><% } %>
           </div>
           <div class="setting-body">
             <h4>Logo website</h4>
             <p>Hiển thị ở header và sidebar</p>
             <div class="upload-zone setting-upload-zone" id="logoZone">
-              <input type="file" accept=".jpg,.jpeg,.png,.webp" onchange="uploadSettingFile(this,'logoUrl','logoZone','logoPreview','logoStatus')">
+              <input type="file" aria-label="Chọn ảnh logo" accept=".jpg,.jpeg,.png,.webp" onchange="uploadSettingFile(this,'logoUrl','logoZone','logoPreview','logoStatus')">
               <div class="zone-label">📁 Chọn ảnh logo</div>
             </div>
             <div class="upload-progress" id="logoProgress"><div class="upload-progress-bar" id="logoBar"></div></div>
@@ -564,9 +439,9 @@
           </div>
           <div class="setting-body">
             <h4>Banner trang chủ</h4>
-            <p>Ảnh banner hiển thị đầu trang Guest</p>
+            <p>Hiển thị ở đầu trang nghe nhạc</p>
             <div class="upload-zone setting-upload-zone" id="bannerZone">
-              <input type="file" accept=".jpg,.jpeg,.png,.webp" onchange="uploadSettingFile(this,'bannerUrl','bannerZone','bannerPreview','bannerStatus')">
+              <input type="file" aria-label="Chọn ảnh banner" accept=".jpg,.jpeg,.png,.webp" onchange="uploadSettingFile(this,'bannerUrl','bannerZone','bannerPreview','bannerStatus')">
               <div class="zone-label">📁 Chọn ảnh banner</div>
             </div>
             <div class="upload-progress" id="bannerProgress"><div class="upload-progress-bar" id="bannerBar"></div></div>
@@ -581,9 +456,9 @@
           </div>
           <div class="setting-body">
             <h4>Ảnh nền trang chủ</h4>
-            <p>Background của trang Guest</p>
+            <p>Hiển thị sau nội dung trang nghe nhạc</p>
             <div class="upload-zone setting-upload-zone" id="bgZone">
-              <input type="file" accept=".jpg,.jpeg,.png,.webp" onchange="uploadSettingFile(this,'bgUrl','bgZone','bgPreview','bgStatus')">
+              <input type="file" aria-label="Chọn ảnh nền trang chủ" accept=".jpg,.jpeg,.png,.webp" onchange="uploadSettingFile(this,'bgUrl','bgZone','bgPreview','bgStatus')">
               <div class="zone-label">📁 Chọn ảnh nền</div>
             </div>
             <div class="upload-progress" id="bgProgress"><div class="upload-progress-bar" id="bgBar"></div></div>
@@ -597,11 +472,11 @@
             <% if (settings.login_background) { %><img src="<%= settings.login_background %>" alt="Login BG"><% } else { %><span class="no-img">🔒</span><% } %>
           </div>
           <div class="setting-body">
-            <h4>Ảnh nền trang Login</h4>
-            <p>Background của trang đăng nhập</p>
+            <h4>Ảnh nền đăng nhập</h4>
+            <p>Hiển thị trên trang đăng nhập</p>
             <div class="upload-zone setting-upload-zone" id="loginBgZone">
-              <input type="file" accept=".jpg,.jpeg,.png,.webp" onchange="uploadSettingFile(this,'loginBgUrl','loginBgZone','loginBgPreview','loginBgStatus')">
-              <div class="zone-label">📁 Chọn ảnh nền login</div>
+              <input type="file" aria-label="Chọn ảnh nền đăng nhập" accept=".jpg,.jpeg,.png,.webp" onchange="uploadSettingFile(this,'loginBgUrl','loginBgZone','loginBgPreview','loginBgStatus')">
+              <div class="zone-label">📁 Chọn ảnh nền đăng nhập</div>
             </div>
             <div class="upload-progress" id="loginBgProgress"><div class="upload-progress-bar" id="loginBgBar"></div></div>
             <div class="upload-status" id="loginBgStatus"></div>
@@ -650,7 +525,7 @@
         </div>
       </div>
 
-      <div style="margin-top:20px">
+      <div class="form-actions">
         <button type="submit" class="btn btn-green">💾 Lưu tất cả thay đổi</button>
       </div>
     </form>
@@ -790,7 +665,12 @@ async function uploadSettingFile(input, hiddenInputId, zoneId, previewId, status
 
     // Preview ngay
     const previewEl = document.getElementById(previewId);
-    if (previewEl) previewEl.innerHTML = `<img src="${url}" style="width:100%;height:100%;object-fit:cover">`;
+    if (previewEl) {
+      const image = document.createElement('img');
+      image.alt = input.getAttribute('aria-label') || 'Ảnh bìa album';
+      image.src = url;
+      previewEl.replaceChildren(image);
+    }
 
   } catch (err) {
     statusEl.textContent = '❌ ' + err.message;
@@ -829,21 +709,16 @@ function submitSongForm() {
 }
 
 // ── Modal xóa ────────────────────────────────────
-function confirmDelete(id, name) {
-  document.getElementById('deleteSongName').textContent = `"${name}"`;
-  document.getElementById('deleteForm').action = `/admin/songs/delete/${id}`;
-  document.getElementById('deleteModal').classList.add('open');
+function confirmDelete(button) {
+  const modal = document.getElementById('deleteModal');
+  document.getElementById('deleteSongName').textContent = button.dataset.songName;
+  document.getElementById('deleteForm').action = '/admin/songs/delete/' + button.dataset.songId;
+  modal.showModal();
 }
 
-function closeModal() {
-  document.getElementById('deleteModal')?.classList.remove('open');
-}
-
-document.getElementById('deleteModal')?.addEventListener('click', e => {
-  if (e.target === document.getElementById('deleteModal')) closeModal();
+document.getElementById('deleteModal')?.addEventListener('click', event => {
+  if (event.target === event.currentTarget) event.currentTarget.close();
 });
-
-document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
 
 // ── Tự ẩn thông báo sau 4s ───────────────────────
 setTimeout(() => {
