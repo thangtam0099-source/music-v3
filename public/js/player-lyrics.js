@@ -13,6 +13,51 @@
   const LYRIC_ANCHOR = 0.36;
   const LYRIC_TOP_INSET = 0.14;
   const LAST_LINE_FALLBACK_DURATION = 4;
+  const WORD_SCALE_LIFT = 0.07;
+
+  function buildSweep(label, segments) {
+    const unlit = document.createElement('span');
+    unlit.className = 'player-lyric-unlit';
+    const sweep = document.createElement('span');
+    sweep.className = 'player-lyric-sweep';
+    sweep.setAttribute('aria-hidden', 'true');
+    label.append(unlit, sweep);
+
+    let token;
+    return segments.map(({ text, start, end }) => {
+      const length = text.replace(/\s/g, '').length;
+      const pieces = [];
+      let offset = 0;
+      for (const part of text.match(/\s+|\S+/g) || []) {
+        if (!part.trim()) {
+          unlit.append(part);
+          sweep.append(part);
+          token = undefined;
+          continue;
+        }
+
+        // Timestamp markers can split a word. Keep its pieces in one wrapper.
+        let lift;
+        if (!token) {
+          const base = document.createElement('span');
+          base.className = 'player-lyric-token';
+          const lit = base.cloneNode();
+          unlit.append(base);
+          sweep.append(lit);
+          token = lift = { base, lit, scale: 1 };
+        }
+        const element = document.createElement('span');
+        element.className = 'player-lyric-word';
+        element.textContent = part;
+        token.lit.append(element);
+        token.base.append(element.cloneNode(true));
+        const from = offset / length;
+        offset += part.length;
+        pieces.push({ element, from, to: offset / length, lift, progress: 0 });
+      }
+      return { start, end, pieces };
+    });
+  }
 
   window.createPlayerLyrics = function (modal, audio, seek) {
     const panel = modal.querySelector('#playerLyrics');
@@ -165,18 +210,35 @@
     }
 
     function paintWords(time) {
-      for (const word of wordElements[activeIndex] || []) {
-        const end = word.end ?? (Number.isFinite(audio.duration)
+      for (const segment of wordElements[activeIndex] || []) {
+        const end = segment.end ?? (Number.isFinite(audio.duration)
           ? audio.duration
-          : word.start + LAST_LINE_FALLBACK_DURATION);
-        const elapsed = time - word.start;
-        const duration = end - word.start;
-        const fraction = elapsed < 0 ? 0 : duration <= 0 ? 1 : Math.min(1, elapsed / duration);
-        const progress = Math.round(fraction * 1000) / 10;
-        if (word.progress === progress) continue;
-        word.progress = progress;
-        word.element.style.setProperty('--word-progress', `${progress}%`);
+          : segment.start + LAST_LINE_FALLBACK_DURATION);
+        const elapsed = time - segment.start;
+        const duration = Math.max(0, end - segment.start);
+        for (const piece of segment.pieces) {
+          const sinceEntry = elapsed - duration * piece.from;
+          const sweepTime = duration * (piece.to - piece.from);
+          const fraction = sinceEntry < 0 ? 0 : sweepTime === 0 ? 1 : Math.min(1, sinceEntry / sweepTime);
+          const progress = Math.round(fraction * 1000) / 10;
+          if (piece.progress !== progress) {
+            piece.progress = progress;
+            piece.element.style.setProperty('--word-progress', `${progress}%`);
+          }
+          if (piece.lift) paintLift(piece.lift, sinceEntry, sweepTime);
+        }
       }
+    }
+
+    function paintLift(token, elapsed, sweepTime) {
+      // Ease in and out on the playback clock, with a short tail for quick words.
+      const liftTime = Math.max(0.28, Math.min(0.55, sweepTime * 1.25));
+      const phase = Math.max(0, Math.min(1, elapsed / liftTime));
+      const scale = Math.round((1 + WORD_SCALE_LIFT * Math.sin(Math.PI * phase) ** 2) * 1000) / 1000;
+      if (token.scale === scale) return;
+      token.scale = scale;
+      token.lit.style.setProperty('--word-scale', scale);
+      token.base.style.setProperty('--word-scale', scale);
     }
 
     function trackPlayback() {
@@ -228,24 +290,12 @@
         label.className = 'player-lyric-text';
         const nextTime = lines[index + 1]?.time;
         // Without word timing, sweep across the whole cue until the next timestamp.
-        const segments = words ?? [{ text, start: time, end: nextTime }];
-        const sweep = document.createElement('span');
-        sweep.setAttribute('aria-hidden', 'true');
-        sweep.className = 'player-lyric-sweep';
-        wordElements[index] = segments.map(({ text, start, end }) => {
-          const element = document.createElement('span');
-          element.className = 'player-lyric-word';
-          element.textContent = text;
-          sweep.append(element);
+        const segments = words?.map(segment => ({
+          ...segment,
           // Some enhanced LRC files omit the final end marker.
-          const finish = end === null ? Math.min(nextTime ?? Infinity, start + 0.8) : end;
-          return { element, start, end: finish };
-        });
-        // Identical inline spans keep both layers aligned when the lyric wraps.
-        const unlit = sweep.cloneNode(true);
-        unlit.removeAttribute('aria-hidden');
-        unlit.className = 'player-lyric-unlit';
-        label.append(unlit, sweep);
+          end: segment.end ?? Math.min(nextTime ?? Infinity, segment.start + 0.8)
+        })) ?? [{ text, start: time, end: nextTime }];
+        wordElements[index] = buildSweep(label, segments);
         button.append(label);
         if (translations.has(time)) {
           const translation = document.createElement('span');

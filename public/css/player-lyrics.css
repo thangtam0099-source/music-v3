@@ -166,6 +166,11 @@ html[data-theme="light"] .player-lyrics {
 
 .player-lyric-sweep { display: none; }
 
+.player-lyric-token {
+  display: inline-block;
+  max-inline-size: 100%;
+}
+
 .player-lyric-translation {
   display: none;
   margin-top: .32em;
@@ -201,6 +206,15 @@ html[data-theme="light"] .player-lyrics {
     .player-lyric-line[aria-current="true"] .player-lyric-unlit { opacity: .38; }
     .player-lyric-line[aria-current="true"] .player-lyric-sweep {
       opacity: 1;
+      transition: none;
+    }
+
+    .player-lyric-token {
+      transition: transform 180ms ease-out;
+    }
+
+    .player-lyric-line[aria-current="true"] .player-lyric-token {
+      transform: scale(var(--word-scale, 1));
       transition: none;
     }
 
