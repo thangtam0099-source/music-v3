@@ -40,13 +40,20 @@
       <label for="lyricsSynced">Lời đồng bộ (LRC)</label>
       <textarea name="lyrics_synced" id="lyricsSynced" rows="6" maxlength="20000" spellcheck="false"
         aria-describedby="lyricsLrcHint lyricsFormatStatus"><%= lyrics?.synced || '' %></textarea>
-      <small id="lyricsLrcHint">Đặt timestamp ở đầu mỗi dòng, ví dụ [00:12.50].</small>
+      <small id="lyricsLrcHint">Mốc đầu dòng: [00:12.50]. Karaoke từng chữ: [00:12.50]&lt;00:12.50&gt;Lời &lt;00:13.00&gt;bài hát&lt;00:14.00&gt;.</small>
     </div>
     <div class="form-group">
       <label for="lyricsPlain">Lời văn bản</label>
       <textarea name="lyrics_plain" id="lyricsPlain" rows="6" maxlength="20000"><%= lyrics?.plain || '' %></textarea>
       <small>Hiển thị khi bài hát chỉ có lời văn bản.</small>
     </div>
+  </div>
+
+  <div class="form-group">
+    <label for="lyricsTranslation">Bản dịch đồng bộ (tùy chọn)</label>
+    <textarea name="lyrics_translation" id="lyricsTranslation" rows="4" maxlength="20000"
+      aria-describedby="lyricsTranslationHint lyricsFormatStatus"><%= lyrics?.translation || '' %></textarea>
+    <small id="lyricsTranslationHint">Nhập bản dịch bằng LRC và dùng cùng mốc thời gian với câu gốc. Có thể bỏ qua những câu chưa dịch.</small>
   </div>
 
   <p class="lyrics-editor-feedback <%= lyricsError ? 'is-error' : '' %>" id="lyricsFormatStatus" role="status"><%= lyricsError || '' %></p>

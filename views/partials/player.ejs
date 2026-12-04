@@ -215,24 +215,25 @@
     </div>
 
     <!-- Album Artwork Card with soft glow -->
-    <div class="now-playing-artwork-wrap">
-      <div class="now-playing-art-card" id="nowPlayingArtCard">
-        <div class="now-playing-art-placeholder">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M9 18V5l12-2v13"></path>
-            <circle cx="6" cy="18" r="3"></circle>
-            <circle cx="18" cy="16" r="3"></circle>
-          </svg>
+    <div class="now-playing-track">
+      <div class="now-playing-artwork-wrap">
+        <div class="now-playing-art-card" id="nowPlayingArtCard">
+          <div class="now-playing-art-placeholder">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 18V5l12-2v13"></path>
+              <circle cx="6" cy="18" r="3"></circle>
+              <circle cx="18" cy="16" r="3"></circle>
+            </svg>
+          </div>
         </div>
       </div>
     </div>
 
     <section class="player-lyrics" id="playerLyrics" aria-labelledby="playerLyricsTitle" data-state="status" hidden>
       <div class="player-lyrics-header">
-        <div class="player-lyrics-artwork-slot" aria-hidden="true"></div>
         <h2 id="playerLyricsTitle" tabindex="-1">Lời bài hát</h2>
         <div class="player-lyrics-tools">
-          <span id="playerLyricsType"></span>
+          <button class="player-lyrics-translation-toggle" type="button" id="playerLyricsTranslation" aria-pressed="false" aria-controls="playerLyricsLines" hidden>Bản dịch</button>
           <button class="player-lyrics-follow" type="button" id="playerLyricsFollow" hidden>Về lời đang phát</button>
         </div>
       </div>

@@ -3,7 +3,30 @@
 
   const MAX_LENGTH = 20_000;
   const timestamp = /^\[(\d{1,4}):([0-5]\d)(?:[.:](\d{1,3}))?\]/;
-  const wordTimestamp = /<\d{1,4}:[0-5]\d(?:[.:]\d{1,3})?>/g;
+  const wordTimestamp = /<(\d{1,4}):([0-5]\d)(?:[.:](\d{1,3}))?>/g;
+
+  function milliseconds(minutes, seconds, fraction = '') {
+    return Number(minutes) * 60_000 + Number(seconds) * 1000 + Number(fraction.padEnd(3, '0'));
+  }
+
+  function parseWords(row, lineTime) {
+    const markers = [...row.matchAll(wordTimestamp)];
+    if (!markers.length) return null;
+    const segments = [];
+    let start = lineTime;
+    let cursor = 0;
+    for (const marker of markers) {
+      const end = milliseconds(...marker.slice(1));
+      if (end < start) return null;
+      const text = row.slice(cursor, marker.index);
+      if (text) segments.push({ text, start, end });
+      start = end;
+      cursor = marker.index + marker[0].length;
+    }
+    const trailing = row.slice(cursor).trimEnd();
+    if (trailing) segments.push({ text: trailing, start, end: null });
+    return segments.some(segment => segment.text.trim()) ? segments : null;
+  }
 
   function parseLrc(raw) {
     if (!raw.trim()) return { lines: [] };
@@ -26,27 +49,43 @@
       let match;
       while ((match = timestamp.exec(remaining))) {
         const [, minutes, seconds, fraction = ''] = match;
-        times.push(Number(minutes) * 60_000 + Number(seconds) * 1000 + Number(fraction.padEnd(3, '0')));
+        times.push(milliseconds(minutes, seconds, fraction));
         remaining = remaining.slice(match[0].length).trimStart();
       }
       if (!times.length || /^\[\d+:/.test(remaining)) {
         return { error: `Timestamp LRC không hợp lệ ở dòng ${index + 1}. Ví dụ [00:12.50].` };
       }
       const text = remaining.replace(wordTimestamp, '').trim();
-      for (const time of times) entries.push({ time, text });
+      const words = parseWords(remaining, times[0]);
+      for (const time of times) {
+        const shift = time - times[0];
+        entries.push({ time, text, words, shift });
+      }
     }
 
     if (!entries.some(entry => entry.text)) return { error: 'LRC cần ít nhất một dòng lời có timestamp.' };
 
     // LRC offsets are in milliseconds. A positive offset displays lyrics earlier.
     const groups = new Map();
-    for (const { time, text } of entries) {
-      const adjusted = Math.max(0, time - offset) / 1000;
-      const group = groups.get(adjusted) || new Set();
-      if (text) group.add(text);
+    const adjust = time => Math.max(0, time - offset) / 1000;
+    for (const { time, text, words, shift } of entries) {
+      const adjusted = adjust(time);
+      const group = groups.get(adjusted) || new Map();
+      if (text && (!group.has(text) || words)) {
+        group.set(text, words?.map(word => ({
+          text: word.text,
+          start: adjust(word.start + shift),
+          end: word.end === null ? null : adjust(word.end + shift)
+        })));
+      }
       groups.set(adjusted, group);
     }
-    const lines = Array.from(groups, ([time, group]) => ({ time, text: Array.from(group).join('\n') }));
+    const lines = Array.from(groups, ([time, group]) => {
+      const line = { time, text: [...group.keys()].join('\n') };
+      const words = group.size === 1 && group.values().next().value;
+      if (words) line.words = words;
+      return line;
+    });
     return { lines: lines.sort((a, b) => a.time - b.time) };
   }
 
@@ -61,7 +100,18 @@
     return low - 1;
   }
 
-  const format = { MAX_LENGTH, parseLrc, activeLineAt };
+  function parseTranslation(raw, originalLines) {
+    const parsed = parseLrc(raw);
+    if (parsed.error) return parsed;
+    const cues = new Set(originalLines.filter(line => line.text).map(line => line.time));
+    const unmatched = parsed.lines.find(line => line.text && !cues.has(line.time));
+    if (unmatched) {
+      return { error: `Mốc ${unmatched.time} giây trong bản dịch cần trùng với một câu lời gốc.` };
+    }
+    return parsed;
+  }
+
+  const format = { MAX_LENGTH, parseLrc, parseTranslation, activeLineAt };
   if (typeof module === 'object' && module.exports) module.exports = format;
   else window.TamLyricsFormat = format;
 }());

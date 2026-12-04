@@ -773,6 +773,7 @@
     nowPlayingModal.classList.add('open');
     document.body.classList.add('modal-open');
     updateNowPlayingArtwork(currentTrackData?.image);
+    lyrics?.open();
     nowPlayingModal.querySelector('.now-playing-dismiss-btn').focus({ preventScroll: true });
   }
   window.openNowPlayingModal = openNowPlayingModal;

@@ -18,19 +18,22 @@
     const retry = panel.querySelector('#playerLyricsRetry');
     const follow = panel.querySelector('#playerLyricsFollow');
     const content = panel.querySelector('#playerLyricsLines');
-    const kind = panel.querySelector('#playerLyricsType');
+    const translationToggle = panel.querySelector('#playerLyricsTranslation');
     const heading = panel.querySelector('#playerLyricsTitle');
     const toggle = modal.querySelector('#playerLyricsToggle');
     const toggleLabel = toggle.querySelector('span');
-    const artworkWrap = modal.querySelector('.now-playing-artwork-wrap');
-    const artwork = modal.querySelector('#nowPlayingArtCard');
-    const artworkSlot = panel.querySelector('.player-lyrics-artwork-slot');
+    const track = modal.querySelector('.now-playing-track');
+    const metadata = modal.querySelector('.now-playing-meta-row');
+    const playbackControls = modal.querySelector('.now-playing-console');
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     let songId;
     let request;
     let payload;
     let lines = [];
     let lineButtons = [];
+    let wordElements = [];
+    let wordFrame = 0;
+    let showTranslation = false;
     let activeIndex = -1;
     let browsing = false;
     let scrollFrame = 0;
@@ -46,7 +49,6 @@
     function setBrowsing(value) {
       browsing = value;
       scroll.classList.toggle('is-browsing', value);
-      kind.hidden = value;
       follow.hidden = !value;
       if (value) stopScroll();
     }
@@ -60,9 +62,12 @@
       setBrowsing(false);
       content.inert = false;
       content.replaceChildren();
-      kind.textContent = '';
+      translationToggle.hidden = true;
       lines = [];
       lineButtons = [];
+      wordElements = [];
+      cancelAnimationFrame(wordFrame);
+      wordFrame = 0;
       activeIndex = -1;
       scroll.scrollTop = 0;
       panel.dataset.state = 'status';
@@ -77,7 +82,7 @@
       stopScroll();
       const start = scroll.scrollTop;
       const target = Math.max(0, Math.min(scroll.scrollHeight - scroll.clientHeight,
-        current.offsetTop + (current.offsetHeight - scroll.clientHeight) / 2));
+        current.offsetTop + current.offsetHeight / 2 - scroll.clientHeight * 0.42));
       if (instant || motion.matches || Math.abs(target - start) < 1) {
         scroll.scrollTop = target;
         return;
@@ -109,13 +114,36 @@
     function syncLine(instant = false) {
       if (panel.hidden || outgoing || !lines.length || audio.readyState < 1) return;
       const index = window.TamLyricsFormat.activeLineAt(lines, audio.currentTime);
-      if (index === activeIndex) return;
-      const previous = activeIndex;
-      lineButtons[previous]?.removeAttribute('aria-current');
-      activeIndex = index;
-      lineButtons[index]?.setAttribute('aria-current', 'true');
-      updateProximity(previous);
-      centerLine(instant);
+      if (index !== activeIndex) {
+        const previous = activeIndex;
+        lineButtons[previous]?.removeAttribute('aria-current');
+        activeIndex = index;
+        lineButtons[index]?.setAttribute('aria-current', 'true');
+        updateProximity(previous);
+        centerLine(instant);
+      }
+      paintWords();
+      if (!wordFrame && !audio.paused && !motion.matches && wordElements[index]?.length) {
+        wordFrame = requestAnimationFrame(animateWords);
+      }
+    }
+
+    function paintWords() {
+      for (const { element, start, end } of wordElements[activeIndex] || []) {
+        const elapsed = audio.currentTime - start;
+        const fraction = elapsed < 0 ? 0 : end <= start ? 1 : Math.min(1, elapsed / (end - start));
+        element.style.setProperty('--word-progress', `${fraction * 100}%`);
+      }
+    }
+
+    function animateWords() {
+      wordFrame = 0;
+      syncLine();
+    }
+
+    function applyTranslation() {
+      translationToggle.setAttribute('aria-pressed', String(showTranslation));
+      panel.classList.toggle('show-translation', showTranslation);
     }
 
     function render(data) {
@@ -133,7 +161,6 @@
           status.textContent = messages.empty;
           return;
         }
-        kind.textContent = 'Văn bản';
         const plain = document.createElement('p');
         plain.className = 'player-lyrics-plain';
         plain.textContent = data.plain;
@@ -143,17 +170,39 @@
         return;
       }
 
-      kind.textContent = 'Đồng bộ';
       panel.dataset.state = 'synced';
+      const parsedTranslation = window.TamLyricsFormat.parseTranslation(data.translation || '', lines);
+      const translations = new Map((parsedTranslation.lines || []).filter(line => line.text).map(line => [line.time, line.text]));
+      translationToggle.hidden = translations.size === 0;
+      applyTranslation();
       const fragment = document.createDocumentFragment();
-      lineButtons = lines.map(({ time, text }) => {
+      lineButtons = lines.map(({ time, text, words }, index) => {
         if (!text) return null; // An empty timed line marks a pause in the lyrics.
         const button = document.createElement('button');
         button.type = 'button';
         button.className = 'player-lyric-line';
         const label = document.createElement('span');
-        label.textContent = text;
+        label.className = 'player-lyric-text';
+        if (words) {
+          wordElements[index] = words.map(({ text, start, end }) => {
+            const element = document.createElement('span');
+            element.className = 'player-lyric-word';
+            element.textContent = text;
+            label.append(element);
+            // Some enhanced LRC files omit the final end marker.
+            const finish = end ?? Math.min(lines[index + 1]?.time ?? Infinity, start + 0.8);
+            return { element, start, end: finish };
+          });
+        } else {
+          label.textContent = text;
+        }
         button.append(label);
+        if (translations.has(time)) {
+          const translation = document.createElement('span');
+          translation.className = 'player-lyric-translation';
+          translation.textContent = translations.get(time);
+          button.append(translation);
+        }
         button.addEventListener('click', () => {
           setBrowsing(false);
           seek(time);
@@ -255,11 +304,11 @@
       toggle.setAttribute('aria-expanded', String(open));
       toggleLabel.textContent = open ? 'Đóng lời bài hát' : 'Lời bài hát';
       if (open) {
-        artworkSlot.append(artwork);
+        track.append(metadata);
         if (moveFocus) heading.focus({ preventScroll: true });
         showTrack();
       } else {
-        artworkWrap.append(artwork);
+        playbackControls.prepend(metadata);
         clearRequest();
         resetContent();
         if (moveFocus) toggle.focus({ preventScroll: true });
@@ -267,6 +316,11 @@
     }
 
     toggle.addEventListener('click', event => setOpen(panel.hidden, event.detail === 0));
+    translationToggle.addEventListener('click', () => {
+      showTranslation = !showTranslation;
+      applyTranslation();
+      centerLine(true);
+    });
     retry.addEventListener('click', () => fetchLyrics());
     follow.addEventListener('click', () => {
       scroll.focus({ preventScroll: true });
@@ -289,12 +343,14 @@
     layout.observe(scroll);
     layout.observe(content);
     motion.addEventListener('change', () => {
-      if (!motion.matches) return;
-      incoming?.cancel();
-      outgoing?.finish();
-      centerLine(true);
+      if (motion.matches) {
+        incoming?.cancel();
+        outgoing?.finish();
+        centerLine(true);
+      }
+      syncLine();
     });
-    for (const event of ['timeupdate', 'seeking', 'seeked', 'loadedmetadata']) {
+    for (const event of ['timeupdate', 'playing', 'pause', 'seeking', 'seeked', 'loadedmetadata']) {
       audio.addEventListener(event, () => {
         if (panel.hidden) return;
         syncLine(event === 'seeking' || event === 'loadedmetadata');
@@ -316,6 +372,7 @@
     }
 
     return {
+      open() { setOpen(true); },
       trackChanged(id) {
         const nextId = Number(id);
         if (nextId === songId) return;

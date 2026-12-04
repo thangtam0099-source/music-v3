@@ -16,7 +16,7 @@
 
   const form = document.getElementById('songForm');
   if (!form) return;
-  const { title, artist, album, lyrics_synced: synced, lyrics_plain: plain, lyrics_enabled: enabled,
+  const { title, artist, album, lyrics_synced: synced, lyrics_plain: plain, lyrics_translation: translation, lyrics_enabled: enabled,
     lyrics_source: source, lyrics_lrclib_id: recordId, music_url: musicUrl } = form.elements;
   const search = document.getElementById('lyricsSearch');
   const duration = document.getElementById('lyricsDuration');
@@ -51,10 +51,15 @@
   function validate() {
     const parsed = window.TamLyricsFormat.parseLrc(synced.value);
     const needsRecord = source.value === 'lrclib' && !recordId.value && (synced.value.trim() || plain.value.trim());
-    const message = parsed.error || (needsRecord ? 'Hãy chọn một kết quả LRCLIB hoặc đổi nguồn sang nhập thủ công.' : '');
+    const translated = window.TamLyricsFormat.parseTranslation(translation.value, parsed.lines || []);
+    const translationError = !parsed.error && translated.error ? `Bản dịch: ${translated.error}` : '';
+    const sourceError = needsRecord ? 'Hãy chọn một kết quả LRCLIB hoặc đổi nguồn sang nhập thủ công.' : '';
+    const message = parsed.error || translationError || sourceError;
     synced.setCustomValidity(parsed.error || '');
     synced.setAttribute('aria-invalid', String(Boolean(parsed.error)));
-    source.setCustomValidity(needsRecord ? message : '');
+    translation.setCustomValidity(translationError);
+    translation.setAttribute('aria-invalid', String(Boolean(translationError)));
+    source.setCustomValidity(sourceError);
     setStatus(formatStatus, message || (parsed.lines.length ? `${parsed.lines.length} mốc thời gian hợp lệ.` : ''), Boolean(message));
     return !message;
   }
@@ -217,7 +222,7 @@
       invalidateSearch();
     });
   }
-  for (const field of [synced, plain]) field.addEventListener('input', validate);
+  for (const field of [synced, plain, translation]) field.addEventListener('input', validate);
   enabled.addEventListener('change', () => { visibilityChosen = true; });
   source.addEventListener('change', () => {
     updateSource();
@@ -232,6 +237,7 @@
   document.getElementById('lyricsClear').addEventListener('click', () => {
     synced.value = '';
     plain.value = '';
+    translation.value = '';
     source.value = 'manual';
     recordId.value = '';
     enabled.checked = false;

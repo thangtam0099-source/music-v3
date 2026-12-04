@@ -61,6 +61,34 @@ test('invariant: playback cue equals the most recent timestamp on forward and ba
   }
 });
 
+test('enhanced LRC retains word timings, including offsets and repeated lines', () => {
+  const { lines } = parseLrc('[00:02][00:08]<00:02>Lời <00:02.5>nhạc<00:03>\n[00:05]Dòng thường\n[offset:+500]');
+  assert.deepEqual(lines, [
+    { time: 1.5, text: 'Lời nhạc', words: [
+      { text: 'Lời ', start: 1.5, end: 2 }, { text: 'nhạc', start: 2, end: 2.5 }
+    ] },
+    { time: 4.5, text: 'Dòng thường' },
+    { time: 7.5, text: 'Lời nhạc', words: [
+      { text: 'Lời ', start: 7.5, end: 8 }, { text: 'nhạc', start: 8, end: 8.5 }
+    ] }
+  ]);
+  assert.deepEqual(parseLrc('[00:04]<00:01>Dòng sai mốc chữ').lines,
+    [{ time: 4, text: 'Dòng sai mốc chữ' }]);
+});
+
+test('translations match visible cues, can be removed, and participate in revision checks', () => {
+  const original = saveLyrics(manual).value;
+  const translation = '[00:02] Earlier\n[00:06.53] Later';
+  const entered = { ...manual, lyrics_translation: translation, lyrics_revision: lyricsRevision(original) };
+  const saved = saveLyrics(entered, original).value;
+  assert.equal(lyricsForListener(saved).translation, translation);
+  assert.equal(saveLyrics(manual, saved).value, saved);
+  assert.equal(saveLyrics({ ...entered, lyrics_translation: '[00:03.50] New' }, saved).status, 409);
+  assert.match(saveLyrics({ ...manual, lyrics_translation: '[00:04.50] Empty cue' }, saved).error, /câu lời gốc/);
+  const removed = saveLyrics({ ...manual, lyrics_translation: '' }, saved).value;
+  assert.equal(lyricsForListener(removed).translation, undefined);
+});
+
 test('liveness: deduplicated searches resolve, cache expires, rate-limit retry recovers', async () => {
   let time = 0;
   let calls = 0;
