@@ -13,9 +13,8 @@
   const LYRIC_ANCHOR = 0.36;
   const LYRIC_TOP_INSET = 0.14;
   const LAST_LINE_FALLBACK_DURATION = 4;
-  const GLYPH_LIFT = 0.052;
-  const GLYPH_LIFT_TIME = 0.58;
-  const GLYPH_LIFT_LEAD = 0.04;
+  const GLYPH_LIFT = 0.048;
+  const SWEEP_FEATHER = 0.16;
   const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 
   function buildSweep(label, segments) {
@@ -28,19 +27,17 @@
 
     return segments.map(({ text, start, end }) => {
       const characters = Array.from(graphemes.segment(text.trim()), ({ segment }) => segment);
-      // Give spaces a short share of the sweep without delaying the start or end of a cue.
-      const weight = characters.reduce((total, character) => total + (character.trim() ? 1 : 0.45), 0);
       const leading = text.slice(0, text.length - text.trimStart().length);
       const trailing = text.trimStart().slice(text.trim().length);
       unlit.append(leading);
       sweep.append(leading);
       const glyphs = [];
-      let offset = 0;
+      let gap = 0;
       for (const character of characters) {
         if (!character.trim()) {
           unlit.append(character);
           sweep.append(character);
-          offset += 0.45;
+          gap++;
           continue;
         }
         const lit = document.createElement('span');
@@ -49,13 +46,18 @@
         const base = lit.cloneNode(true);
         unlit.append(base);
         sweep.append(lit);
-        glyphs.push({ base, lit, offset: offset / weight, progress: 0, lift: 0, glow: 0 });
-        offset++;
+        glyphs.push({ base, lit, gap, front: -SWEEP_FEATHER, lift: 0, glow: 0 });
+        gap = 0;
       }
       unlit.append(trailing);
       sweep.append(trailing);
-      return { start, end, glyphs, weight };
+      return { start, end, glyphs };
     });
+  }
+
+  function smoothStep(start, end, time) {
+    const fraction = Math.max(0, Math.min(1, (time - start) / (end - start)));
+    return fraction * fraction * (3 - 2 * fraction);
   }
 
   window.createPlayerLyrics = function (modal, audio, seek) {
@@ -85,6 +87,7 @@
     let playbackFrame = 0;
     let showTranslation = false;
     let activeIndex = -1;
+    let sweepMeasured = false;
     let browsing = false;
     let scrollFrame = 0;
     let scrollTarget = 0;
@@ -196,6 +199,7 @@
         const previous = activeIndex;
         lineButtons[previous]?.removeAttribute('aria-current');
         activeIndex = index;
+        sweepMeasured = false;
         lineButtons[index]?.setAttribute('aria-current', 'true');
         updateProximity(previous);
         centerLine(instant);
@@ -209,37 +213,57 @@
     }
 
     function paintSweep(time) {
-      for (const segment of glyphSegments[activeIndex] || []) {
+      const segments = glyphSegments[activeIndex];
+      if (!segments) return;
+      if (!sweepMeasured) {
+        const fontSize = parseFloat(getComputedStyle(lineButtons[activeIndex]).fontSize);
+        for (const segment of segments) {
+          let width = 0;
+          for (const glyph of segment.glyphs) {
+            width += glyph.gap * 0.24;
+            glyph.left = width;
+            glyph.width = Math.max(0.05, glyph.base.getBoundingClientRect().width / fontSize);
+            width += glyph.width;
+          }
+          segment.width = width;
+        }
+        sweepMeasured = true;
+      }
+
+      for (const segment of segments) {
         const end = segment.end ?? (Number.isFinite(audio.duration)
           ? audio.duration
           : segment.start + LAST_LINE_FALLBACK_DURATION);
         const elapsed = time - segment.start;
         const duration = Math.max(0, end - segment.start);
-        const sweepTime = duration / segment.weight;
+        const progress = elapsed < 0 ? 0 : duration === 0 ? 1 : Math.min(1, elapsed / duration);
+        const travel = segment.width + 2 * SWEEP_FEATHER;
+        const position = progress * travel - SWEEP_FEATHER;
         for (const glyph of segment.glyphs) {
-          const sinceEntry = elapsed - duration * glyph.offset;
-          const fraction = sinceEntry < 0 ? 0 : sweepTime === 0 ? 1 : Math.min(1, sinceEntry / sweepTime);
-          const progress = Math.round(fraction * 1000) / 10;
-          if (glyph.progress !== progress) {
-            glyph.progress = progress;
-            glyph.lit.style.setProperty('--glyph-progress', `${progress}%`);
+          // Use one feather width across neighboring glyphs, even as the front crosses an edge.
+          const front = Math.max(-SWEEP_FEATHER, Math.min(glyph.width + SWEEP_FEATHER, position - glyph.left));
+          if (glyph.front !== front) {
+            glyph.front = front;
+            glyph.lit.style.setProperty('--glyph-front', `${front}em`);
           }
-          paintGlyphMotion(glyph, sinceEntry, sweepTime);
+          const sinceEntry = elapsed - duration * (glyph.left + SWEEP_FEATHER) / travel;
+          paintGlyphMotion(glyph, sinceEntry, duration * glyph.width / travel);
         }
       }
     }
 
     function paintGlyphMotion(glyph, elapsed, sweepTime) {
-      // Neighboring letters overlap in motion, making the lift travel with the sweep.
-      const phase = Math.max(0, Math.min(1, (elapsed + GLYPH_LIFT_LEAD) / GLYPH_LIFT_TIME));
-      const lift = Math.round(GLYPH_LIFT * Math.sin(Math.PI * phase) ** 2 * 1000) / 1000;
+      // The rise starts before the bright edge reaches the letter, then settles more slowly.
+      const rise = smoothStep(-0.085, 0.19, elapsed);
+      const settle = 1 - smoothStep(0.19, 0.65, elapsed);
+      const lift = GLYPH_LIFT * rise * settle;
       if (glyph.lift !== lift) {
         glyph.lift = lift;
         glyph.base.style.setProperty('--glyph-top', `${-lift}em`);
         glyph.lit.style.setProperty('--glyph-top', `${-lift}em`);
       }
-      const glowPhase = Math.max(0, Math.min(1, (elapsed - sweepTime) / 0.28));
-      const glow = elapsed <= 0 ? 0 : Math.round((1 - glowPhase) ** 2 * 100);
+      const glow = 100 * smoothStep(-0.035, 0.075, elapsed) *
+        (1 - smoothStep(sweepTime * 0.55, sweepTime + 0.24, elapsed));
       if (glyph.glow !== glow) {
         glyph.glow = glow;
         glyph.lit.style.setProperty('--glyph-halo', `${glow}%`);
@@ -479,7 +503,11 @@
     scroll.addEventListener('focusin', event => {
       if (event.target.matches('.player-lyric-line:focus-visible')) browseLines();
     });
-    const layout = new ResizeObserver(() => centerLine(true));
+    const layout = new ResizeObserver(() => {
+      sweepMeasured = false;
+      centerLine(true);
+      if (!motion.matches && activeIndex >= 0) paintSweep(audio.currentTime);
+    });
     layout.observe(scroll);
     layout.observe(content);
     motion.addEventListener('change', () => {

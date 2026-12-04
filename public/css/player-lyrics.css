@@ -132,7 +132,6 @@ html[data-theme="light"] .player-lyrics {
 
 .now-playing-modal .player-lyric-line {
   --line-opacity: .28;
-  --line-scale: .985;
   display: block;
   width: 100%;
   min-height: 44px;
@@ -157,12 +156,7 @@ html[data-theme="light"] .player-lyrics {
   transition: opacity var(--lyric-motion);
 }
 
-.player-lyric-text {
-  position: relative;
-  transform: scale(var(--line-scale));
-  transform-origin: left center;
-  transition: opacity var(--lyric-motion), transform var(--lyric-motion);
-}
+.player-lyric-text { position: relative; }
 
 .player-lyric-sweep { display: none; }
 
@@ -215,15 +209,14 @@ html[data-theme="light"] .player-lyrics {
     }
 
     .player-lyric-line[aria-current="true"] .player-lyric-glyph[data-glowing] {
-      filter: drop-shadow(0 0 .1em color-mix(in srgb, var(--lyric-glow) var(--glyph-halo), transparent));
+      filter: drop-shadow(0 0 .12em color-mix(in srgb, var(--lyric-glow) var(--glyph-halo), transparent));
     }
 
     .player-lyric-sweep .player-lyric-glyph {
-      --glyph-progress: 0%;
-      --sweep-feather: min(.12em, var(--glyph-progress), 100% - var(--glyph-progress));
+      --glyph-front: -.16em;
       background: linear-gradient(90deg,
-        var(--lyric-active) calc(var(--glyph-progress) - var(--sweep-feather)),
-        transparent calc(var(--glyph-progress) + var(--sweep-feather)));
+        var(--lyric-active) calc(var(--glyph-front) - .16em),
+        transparent calc(var(--glyph-front) + .16em));
       background-clip: text;
       color: transparent;
     }
@@ -232,11 +225,10 @@ html[data-theme="light"] .player-lyrics {
 .now-playing-modal .player-lyric-line[data-distance="2"] { --line-opacity: .33; }
 .now-playing-modal .player-lyric-line[data-distance="1"] { --line-opacity: .43; }
 
-.now-playing-modal .is-browsing .player-lyric-line { --line-opacity: .78; --line-scale: 1; }
+.now-playing-modal .is-browsing .player-lyric-line { --line-opacity: .78; }
 
 .now-playing-modal .player-lyric-line[aria-current="true"] {
   --line-opacity: 1;
-  --line-scale: 1;
 }
 
 .now-playing-modal .player-lyric-line:active { transform: none; }
@@ -394,6 +386,5 @@ html[data-theme="light"] .player-lyrics {
 
 @media (prefers-reduced-motion: reduce) {
   .player-lyric-text, .player-lyric-translation { transition: none; }
-  .player-lyric-text { transform: none; }
   .player-lyrics[data-loading] .player-lyrics-state::before { animation: none; }
 }
