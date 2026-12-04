@@ -29,6 +29,7 @@
     let songId;
     let request;
     let payload;
+    let mode = 'closed';
     let lines = [];
     let lineButtons = [];
     let wordElements = [];
@@ -176,7 +177,7 @@
       panel.classList.toggle('show-translation', showTranslation);
     }
 
-    function render(data) {
+    function render(data, syncedLines) {
       resetContent();
       status.textContent = '';
       if (data.status !== 'ready') {
@@ -185,9 +186,9 @@
         return;
       }
 
-      lines = window.TamLyricsFormat.parseLrc(data.synced || '').lines || [];
+      lines = syncedLines;
       if (!lines.length) {
-        if (!data.plain) {
+        if (!data.plain?.trim()) {
           status.textContent = messages.empty;
           return;
         }
@@ -256,8 +257,18 @@
       }
     }
 
+    function showLyrics(data) {
+      const syncedLines = data.status === 'ready'
+        ? window.TamLyricsFormat.parseLrc(data.synced || '').lines || []
+        : [];
+      const hasLyrics = data.status === 'ready' && (syncedLines.length > 0 || Boolean(data.plain?.trim()));
+      const open = hasLyrics || mode === 'manual';
+      setOpen(open, !open && panel.contains(document.activeElement));
+      if (open) render(data, syncedLines);
+    }
+
     async function fetchLyrics(refresh = false) {
-      if (panel.hidden || !songId || request) return;
+      if (mode === 'closed' || !modal.classList.contains('open') || !songId || request) return;
       const id = songId;
       const controller = new AbortController();
       request = controller;
@@ -268,7 +279,7 @@
         status.textContent = 'Đang tải lời bài hát…';
         retry.hidden = true;
       }
-      const stillCurrent = () => request === controller && !panel.hidden && id === songId;
+      const stillCurrent = () => request === controller && mode !== 'closed' && id === songId;
 
       try {
         const response = await fetch(`/api/songs/${id}/lyrics`, { signal: controller.signal, cache: 'no-cache' });
@@ -280,10 +291,10 @@
         const signature = JSON.stringify(data);
         if (signature === payload) return;
         payload = signature;
-        render(data);
+        showLyrics(data);
       } catch {
         if (outgoing) await outgoing.finished.catch(() => {});
-        if (stillCurrent() && !payload) render({ status: 'error' });
+        if (stillCurrent() && !payload) showLyrics({ status: 'error' });
       } finally {
         clearTimeout(deadline);
         if (request === controller) {
@@ -337,16 +348,31 @@
       if (open) {
         track.append(metadata);
         if (moveFocus) heading.focus({ preventScroll: true });
-        showTrack();
       } else {
         playbackControls.prepend(metadata);
-        clearRequest();
         resetContent();
         if (moveFocus) toggle.focus({ preventScroll: true });
       }
     }
 
-    toggle.addEventListener('click', event => setOpen(panel.hidden, event.detail === 0));
+    function close(restoreFocus) {
+      const wasOpen = !panel.hidden;
+      mode = 'closed';
+      clearRequest();
+      setOpen(false, restoreFocus);
+      return wasOpen;
+    }
+
+    toggle.addEventListener('click', event => {
+      if (!panel.hidden) {
+        close(event.detail === 0);
+        return;
+      }
+      mode = 'manual';
+      payload = undefined;
+      setOpen(true, event.detail === 0);
+      showTrack();
+    });
     translationToggle.addEventListener('click', () => {
       showTranslation = !showTranslation;
       applyTranslation();
@@ -399,7 +425,7 @@
     if ('BroadcastChannel' in window) {
       const channel = new BroadcastChannel('tam-music-lyrics');
       channel.addEventListener('message', ({ data }) => {
-        if (data !== songId || panel.hidden) return;
+        if (data !== songId || mode === 'closed') return;
         request?.abort();
         request = null;
         fetchLyrics(Boolean(payload));
@@ -407,22 +433,21 @@
     }
 
     return {
-      open() { setOpen(true); },
+      open() {
+        mode = 'auto';
+        showTrack();
+      },
       trackChanged(id) {
         const nextId = Number(id);
         if (nextId === songId) return;
         songId = nextId;
         clearRequest();
-        if (!panel.hidden) {
-          fadePreviousTrack();
-          showTrack();
-        }
+        if (mode === 'closed') return;
+        mode = 'auto';
+        if (!panel.hidden) fadePreviousTrack();
+        showTrack();
       },
-      close(restoreFocus) {
-        if (panel.hidden) return false;
-        setOpen(false, restoreFocus);
-        return true;
-      }
+      close
     };
   };
 }());

@@ -2871,31 +2871,6 @@ h1, h2, h3, h4, h5 {
   background: radial-gradient(ellipse at 70% 32%, color-mix(in srgb, var(--np-color-right) 72%, transparent), transparent 54%);
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  :is(.now-playing-modal.open, .site-artwork-backdrop) .now-playing-ambient img {
-    animation: cover-ambient-drift 32s ease-in-out infinite alternate;
-  }
-  :is(.now-playing-modal.open, .site-artwork-backdrop) .now-playing-ambient::before {
-    animation: cover-ambient-drift 19s ease-in-out infinite alternate-reverse;
-  }
-  :is(.now-playing-modal.open, .site-artwork-backdrop) .now-playing-ambient::after {
-    animation: cover-ambient-orbit 26s ease-in-out infinite alternate;
-  }
-  .modal-open .site-artwork-backdrop .now-playing-ambient img,
-  .modal-open .site-artwork-backdrop .now-playing-ambient::before,
-  .modal-open .site-artwork-backdrop .now-playing-ambient::after { animation-play-state: paused; }
-}
-
-@keyframes cover-ambient-drift {
-  from { transform: translate3d(-5%, -3%, 0) scale(1.04); }
-  to { transform: translate3d(6%, 4%, 0) scale(1.15); }
-}
-
-@keyframes cover-ambient-orbit {
-  from { transform: translate3d(5%, -6%, 0) scale(1.04); }
-  to { transform: translate3d(-7%, 6%, 0) scale(1.12); }
-}
-
 .now-playing-overlay-shade {
   background:
     radial-gradient(ellipse at 48% 20%, transparent 5%, rgba(12, 12, 16, 0.38) 78%),
