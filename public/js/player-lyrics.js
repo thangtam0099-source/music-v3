@@ -9,7 +9,9 @@
     error: 'Chưa thể tải lời bài hát.'
   };
   const REFRESH_INTERVAL = 20_000;
-  const SCROLL_RESPONSE = 17;
+  const SCROLL_RESPONSE = 21;
+  const LYRIC_ANCHOR = 0.36;
+  const LYRIC_TOP_INSET = 0.14;
 
   window.createPlayerLyrics = function (modal, audio, seek) {
     const panel = modal.querySelector('#playerLyrics');
@@ -91,8 +93,11 @@
       // Empty cues pause the highlight. Keep the viewport in place until the next lyric.
       const current = activeIndex < 0 ? content.firstElementChild : lineButtons[activeIndex];
       if (!current) return;
+      const height = scroll.clientHeight;
+      // Keep the first row visible even when a cue wraps or includes a translation.
+      const anchor = Math.min(current.offsetHeight / 2, height * (LYRIC_ANCHOR - LYRIC_TOP_INSET));
       const target = Math.max(0, Math.min(scroll.scrollHeight - scroll.clientHeight,
-        current.offsetTop + current.offsetHeight / 2 - scroll.clientHeight * 0.38));
+        current.offsetTop + anchor - height * LYRIC_ANCHOR));
       if (instant || motion.matches || document.hidden) {
         stopScroll();
         scroll.scrollTop = target;
@@ -217,15 +222,24 @@
         const label = document.createElement('span');
         label.className = 'player-lyric-text';
         if (words) {
+          const sweep = document.createElement('span');
+          sweep.setAttribute('aria-hidden', 'true');
+          sweep.className = 'player-lyric-sweep';
           wordElements[index] = words.map(({ text, start, end }) => {
             const element = document.createElement('span');
             element.className = 'player-lyric-word';
             element.textContent = text;
-            label.append(element);
+            sweep.append(element);
             // Some enhanced LRC files omit the final end marker.
             const finish = end ?? Math.min(lines[index + 1]?.time ?? Infinity, start + 0.8);
             return { element, start, end: finish };
           });
+          // Identical inline spans keep both layers aligned when the lyric wraps.
+          const unlit = sweep.cloneNode(true);
+          unlit.removeAttribute('aria-hidden');
+          unlit.className = 'player-lyric-unlit';
+          label.classList.add('has-timed-words');
+          label.append(unlit, sweep);
         } else {
           label.textContent = text;
         }
