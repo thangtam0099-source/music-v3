@@ -18,6 +18,7 @@
     const retry = panel.querySelector('#playerLyricsRetry');
     const follow = panel.querySelector('#playerLyricsFollow');
     const content = panel.querySelector('#playerLyricsLines');
+    const pendingStatus = modal.querySelector('#nowPlayingLyricsPending');
     const translationToggle = panel.querySelector('#playerLyricsTranslation');
     const heading = panel.querySelector('#playerLyricsTitle');
     const toggle = modal.querySelector('#playerLyricsToggle');
@@ -29,6 +30,7 @@
     let songId;
     let request;
     let payload;
+    let cachedLyrics;
     let mode = 'closed';
     let lines = [];
     let lineButtons = [];
@@ -265,10 +267,11 @@
       const open = hasLyrics || mode === 'manual';
       setOpen(open, !open && panel.contains(document.activeElement));
       if (open) render(data, syncedLines);
+      setPending(false);
     }
 
     async function fetchLyrics(refresh = false) {
-      if (mode === 'closed' || !modal.classList.contains('open') || !songId || request) return;
+      if (!songId || request) return;
       const id = songId;
       const controller = new AbortController();
       request = controller;
@@ -279,7 +282,7 @@
         status.textContent = 'Đang tải lời bài hát…';
         retry.hidden = true;
       }
-      const stillCurrent = () => request === controller && mode !== 'closed' && id === songId;
+      const stillCurrent = () => request === controller && id === songId;
 
       try {
         const response = await fetch(`/api/songs/${id}/lyrics`, { signal: controller.signal, cache: 'no-cache' });
@@ -291,10 +294,11 @@
         const signature = JSON.stringify(data);
         if (signature === payload) return;
         payload = signature;
-        showLyrics(data);
+        cachedLyrics = data;
+        if (mode !== 'closed') showLyrics(data);
       } catch {
         if (outgoing) await outgoing.finished.catch(() => {});
-        if (stillCurrent() && !payload) showLyrics({ status: 'error' });
+        if (stillCurrent() && !cachedLyrics && mode !== 'closed') showLyrics({ status: 'error' });
       } finally {
         clearTimeout(deadline);
         if (request === controller) {
@@ -308,6 +312,7 @@
       request?.abort();
       request = null;
       payload = undefined;
+      cachedLyrics = undefined;
       panel.removeAttribute('data-loading');
     }
 
@@ -335,8 +340,14 @@
     }
 
     function showTrack() {
-      if (songId) fetchLyrics();
+      if (cachedLyrics) showLyrics(cachedLyrics);
+      else if (songId) fetchLyrics();
       else status.textContent = 'Chọn một bài hát để xem lời.';
+    }
+
+    function setPending(pending) {
+      modal.classList.toggle('lyrics-pending', pending);
+      pendingStatus.hidden = !pending;
     }
 
     function setOpen(open, moveFocus = false) {
@@ -358,7 +369,7 @@
     function close(restoreFocus) {
       const wasOpen = !panel.hidden;
       mode = 'closed';
-      clearRequest();
+      setPending(false);
       setOpen(false, restoreFocus);
       return wasOpen;
     }
@@ -369,7 +380,6 @@
         return;
       }
       mode = 'manual';
-      payload = undefined;
       setOpen(true, event.detail === 0);
       showTrack();
     });
@@ -421,11 +431,13 @@
         }
       });
     }
-    window.addEventListener('focus', () => fetchLyrics(Boolean(payload)));
+    window.addEventListener('focus', () => {
+      if (mode !== 'closed') fetchLyrics(Boolean(payload));
+    });
     if ('BroadcastChannel' in window) {
       const channel = new BroadcastChannel('tam-music-lyrics');
       channel.addEventListener('message', ({ data }) => {
-        if (data !== songId || mode === 'closed') return;
+        if (data !== songId) return;
         request?.abort();
         request = null;
         fetchLyrics(Boolean(payload));
@@ -435,6 +447,7 @@
     return {
       open() {
         mode = 'auto';
+        setPending(Boolean(songId && !cachedLyrics));
         showTrack();
       },
       trackChanged(id) {
@@ -442,7 +455,10 @@
         if (nextId === songId) return;
         songId = nextId;
         clearRequest();
-        if (mode === 'closed') return;
+        if (mode === 'closed') {
+          fetchLyrics();
+          return;
+        }
         mode = 'auto';
         if (!panel.hidden) fadePreviousTrack();
         showTrack();

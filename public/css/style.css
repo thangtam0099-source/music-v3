@@ -121,6 +121,10 @@ body:has(> .site-artwork-backdrop) :is(.app-sidebar, .app-header, .app-player-ba
   -webkit-backdrop-filter: none;
 }
 
+body:has(> .site-artwork-backdrop) :is(.app-player-bar, .mobile-mini-player) {
+  background: #000;
+}
+
 body.app-body.has-current-track {
   --app-chrome-surface: #09090ba6;
   --bg-surface: #ffffff0a;
@@ -2847,6 +2851,7 @@ h1, h2, h3, h4, h5 {
 }
 
 .now-playing-ambient img {
+  max-width: none;
   object-fit: cover;
   object-position: center 42%;
   filter: blur(var(--np-blur)) brightness(.74) saturate(1.16);
@@ -2875,6 +2880,19 @@ h1, h2, h3, h4, h5 {
   background:
     radial-gradient(ellipse at 48% 20%, transparent 5%, rgba(12, 12, 16, 0.38) 78%),
     linear-gradient(180deg, rgba(12, 12, 16, 0.50), rgba(12, 12, 16, 0.22) 30%, #0e0e12 100%);
+}
+
+.now-playing-modal.lyrics-pending :is(.now-playing-track, .now-playing-console, .player-lyrics) {
+  visibility: hidden;
+}
+
+.now-playing-lyrics-pending {
+  position: absolute;
+  inset: 50% 16px auto;
+  transform: translateY(-50%);
+  color: #dedee4;
+  text-align: center;
+  pointer-events: none;
 }
 
 .now-playing-content {
