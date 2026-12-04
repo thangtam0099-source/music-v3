@@ -93,7 +93,7 @@
 
                     <div class="col-main" onclick="playSong(<%= idx %>)">
                       <% if (song.image) { %>
-                        <img class="row-thumb" src="<%= song.image %>" alt="<%= song.title %>" loading="lazy">
+                        <img class="row-thumb" src="<%= song.image %>" alt="<%= song.title %>" loading="lazy" decoding="async">
                       <% } else { %>
                         <div class="row-thumb-placeholder playlist-cover-empty" aria-hidden="true"></div>
                       <% } %>
@@ -136,7 +136,7 @@
                     <div class="candidate-song-item" data-id="<%= song.id %>" data-title="<%= song.title.toLowerCase() %>" data-artist="<%= song.artist.toLowerCase() %>">
                       <div class="candidate-thumb-box<%= song.image ? '' : ' playlist-cover-empty' %>">
                         <% if (song.image) { %>
-                          <img src="<%= song.image %>" alt="<%= song.title %>" loading="lazy">
+                          <img src="<%= song.image %>" alt="<%= song.title %>" loading="lazy" decoding="async">
                         <% } %>
                       </div>
                       <div class="candidate-info-box">
@@ -373,7 +373,7 @@
     Object.assign(window, { openRenameModal, openDeleteModal, closeModal, filterCandidateSongs, addCandidateToPl, removeSongFromPl });
   })();
   </script>
-  <script src="/js/player.js?v=4.11"></script>
+  <script src="/js/player.js?v=4.12"></script>
   <script src="/js/playlist.js?v=4.2"></script>
   <script src="/js/search.js?v=4.0"></script>
 </body>

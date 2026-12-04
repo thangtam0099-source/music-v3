@@ -102,7 +102,7 @@
 
                   <div class="col-main">
                     <% if (song.image) { %>
-                      <img class="row-thumb" src="<%= song.image %>" alt="<%= song.title %>" loading="lazy">
+                      <img class="row-thumb" src="<%= song.image %>" alt="<%= song.title %>" loading="lazy" decoding="async">
                     <% } else { %>
                       <div class="row-thumb-placeholder">🎵</div>
                     <% } %>
@@ -168,7 +168,7 @@
       }
     };
   </script>
-  <script src="/js/player.js?v=4.11"></script>
+  <script src="/js/player.js?v=4.12"></script>
   <script src="/js/playlist.js?v=4.2"></script>
   <script src="/js/search.js?v=4.0"></script>
 </body>

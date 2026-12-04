@@ -35,7 +35,7 @@
               <a href="/albums/<%= album.id %>" class="album-item-card">
                 <div class="album-item-cover-wrap">
                   <% if (album.thumbnail) { %>
-                    <img class="album-item-cover" src="<%= album.thumbnail %>" alt="<%= album.name %>" loading="lazy">
+                    <img class="album-item-cover" src="<%= album.thumbnail %>" alt="<%= album.name %>" loading="lazy" decoding="async">
                   <% } else { %>
                     <div class="album-item-placeholder">💿</div>
                   <% } %>
@@ -67,7 +67,7 @@
     // Giữ danh sách nhạc nếu đã load trước đó
     if (!window.SONGS) window.SONGS = [];
   </script>
-  <script src="/js/player.js?v=4.11"></script>
+  <script src="/js/player.js?v=4.12"></script>
   <script src="/js/playlist.js?v=4.2"></script>
   <script src="/js/search.js?v=4.0"></script>
 </body>

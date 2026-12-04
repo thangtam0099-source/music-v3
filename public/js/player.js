@@ -540,9 +540,9 @@
       const ambient = document.createElement('div');
       ambient.className = 'now-playing-ambient';
       ambient.append(background);
+      prepareAmbientArtwork(cover, ambient);
       nowPlayingArtCard.append(cover);
       nowPlayingBackdrop.append(ambient);
-      updateArtworkPalette(cover, ambient);
       const siteAmbient = ambient.cloneNode(true);
       siteArtworkBackdrop.append(siteAmbient);
       artworkLayers = [cover, ambient, siteAmbient];
@@ -578,7 +578,7 @@
     });
   }
 
-  function updateArtworkPalette(image, ambient) {
+  function prepareAmbientArtwork(image, ambient) {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 12;
     const context = canvas.getContext('2d', { willReadFrequently: true });
@@ -610,6 +610,17 @@
         ambient.style.setProperty(`--np-color-${name}`, `rgb(${color})`);
         if (name === 'left') nowPlayingModal.style.setProperty('--np-haze', `rgb(${color} / 65%)`);
       }
+
+      // Filter a small raster once so the animation can move it without a viewport-sized blur.
+      if (typeof context.filter !== 'string') return;
+      const scale = 56 / Math.max(image.naturalWidth, image.naturalHeight);
+      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+      context.imageSmoothingQuality = 'high';
+      context.filter = 'blur(2px) brightness(.74) saturate(1.16)';
+      context.drawImage(image, -4, -4, canvas.width + 8, canvas.height + 8);
+      ambient.querySelector('img').src = canvas.toDataURL('image/png');
+      ambient.classList.add('has-blurred-artwork');
     } catch {
       // Artwork without CORS permission still supplies the backdrop.
     }
@@ -653,22 +664,22 @@
   }
 
   function updateProgressUI(currentTime, duration) {
-    const percent = duration > 0 ? (currentTime / duration) * 100 : 0;
+    const fraction = duration > 0 ? Math.max(0, Math.min(1, currentTime / duration)) : 0;
+    const percent = fraction * 100;
+    const current = formatTime(currentTime);
+    const total = formatTime(duration);
 
-    // Desktop
     if (progressBar) progressBar.value = percent;
-    if (progressFillTrack) progressFillTrack.style.width = `${percent}%`;
-    if (currentTimeEl) currentTimeEl.textContent = formatTime(currentTime);
-    if (totalTimeEl) totalTimeEl.textContent = formatTime(duration);
-
-    // Mobile Mini
-    if (miniProgressLine) miniProgressLine.style.width = `${percent}%`;
-
-    // Modal
     if (modalProgressBar) modalProgressBar.value = percent;
-    if (modalProgressFill) modalProgressFill.style.width = `${percent}%`;
-    if (modalCurrentTime) modalCurrentTime.textContent = formatTime(currentTime);
-    if (modalTotalTime) modalTotalTime.textContent = formatTime(duration);
+    for (const fill of [progressFillTrack, miniProgressLine, modalProgressFill]) {
+      fill?.style.setProperty('--progress-fraction', fraction);
+    }
+    for (const timer of [currentTimeEl, modalCurrentTime]) {
+      if (timer && timer.textContent !== current) timer.textContent = current;
+    }
+    for (const timer of [totalTimeEl, modalTotalTime]) {
+      if (timer && timer.textContent !== total) timer.textContent = total;
+    }
   }
 
   function updateVolumeUI(val) {

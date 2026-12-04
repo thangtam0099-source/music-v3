@@ -47,7 +47,7 @@
 
           <% if (settings && settings.banner) { %>
             <div class="featured-banner-card">
-              <img class="featured-banner-img" src="<%= settings.banner %>" alt="Banner Tâm Music" loading="eager">
+              <img class="featured-banner-img" src="<%= settings.banner %>" alt="Banner Tâm Music" loading="eager" fetchpriority="high">
               <div class="featured-banner-gradient"></div>
               <div class="featured-banner-content">
                 <span class="banner-badge">Tuyển chọn hôm nay</span>
@@ -142,7 +142,7 @@
 
                 <div class="song-card-media" onclick="playSong(<%= idx %>)">
                   <% if (song.image) { %>
-                    <img class="song-card-thumb" src="<%= song.image %>" alt="<%= song.title %>" loading="lazy">
+                    <img class="song-card-thumb" src="<%= song.image %>" alt="<%= song.title %>" loading="lazy" decoding="async">
                   <% } else { %>
                     <div class="song-card-placeholder">🎵</div>
                   <% } %>
@@ -211,7 +211,7 @@
       hotLabel: s.hot_label || 'HOT'
     }))) %>;
   </script>
-  <script src="/js/player.js?v=4.11"></script>
+  <script src="/js/player.js?v=4.12"></script>
   <script src="/js/playlist.js?v=4.2"></script>
   <script src="/js/search.js?v=4.0"></script>
 </body>

@@ -5,32 +5,72 @@
     '.now-playing-title', '#queueCurrentTitle', '.queue-item-title'
   ].join(', ');
   const contentClass = 'song-title-text';
-  const resizeObserver = new ResizeObserver(entries => {
-    for (const { target } of entries) {
-      const title = target.classList.contains(contentClass) ? target.parentElement : target;
-      const content = title?.firstElementChild;
-      if (!content?.classList.contains(contentClass)) continue;
+  const visible = new WeakSet();
+  const previousDistance = new WeakMap();
+  const pending = new Set();
+  let measureFrame = 0;
 
-      const distance = Math.ceil(content.getBoundingClientRect().width - title.clientWidth);
-      title.classList.toggle('song-title-overflowing', title.clientWidth > 0 && distance > 1);
+  function measureTitles() {
+    measureFrame = 0;
+    const measurements = [];
+    for (const title of pending) {
+      const content = title.firstElementChild;
+      if (!title.isConnected || !visible.has(title) || !content?.classList.contains(contentClass)) continue;
+      const width = title.clientWidth;
+      const distance = width > 0 ? Math.max(0, Math.ceil(content.getBoundingClientRect().width - width)) : 0;
+      if (distance !== previousDistance.get(title)) measurements.push({ title, distance });
+    }
+    pending.clear();
+
+    for (const { title, distance } of measurements) {
+      previousDistance.set(title, distance);
+      title.classList.toggle('song-title-overflowing', distance > 1);
+      if (distance <= 1) continue;
       title.style.setProperty('--title-travel', `${-distance}px`);
       title.style.setProperty('--title-duration', `${Math.max(4, distance / 36 + 2)}s`);
     }
+  }
+
+  const resizeObserver = new ResizeObserver(entries => {
+    for (const { target } of entries) {
+      const title = target.classList.contains(contentClass) ? target.parentElement : target;
+      if (title && visible.has(title)) pending.add(title);
+    }
+    if (pending.size && !measureFrame) measureFrame = requestAnimationFrame(measureTitles);
   });
 
-  function observeTitle(title) {
-    const current = title.firstElementChild;
-    if (title.childNodes.length === 1 && current?.classList.contains(contentClass)) {
-      resizeObserver.observe(title);
-      resizeObserver.observe(current);
-      return;
+  const intersectionObserver = new IntersectionObserver(entries => {
+    for (const { target: title, isIntersecting } of entries) {
+      if (isIntersecting && title.isConnected) {
+        visible.add(title);
+        title.classList.add('song-title-visible');
+        observeTitle(title);
+      } else {
+        stopMeasuring(title);
+      }
     }
+  });
 
-    const content = document.createElement('span');
-    content.className = contentClass;
-    content.append(...title.childNodes);
-    title.append(content);
-    title.classList.add('song-title-viewport');
+  function stopMeasuring(title) {
+    if (!visible.delete(title)) return;
+    pending.delete(title);
+    title.classList.remove('song-title-visible');
+    resizeObserver.unobserve(title);
+    if (title.firstElementChild?.classList.contains(contentClass)) resizeObserver.unobserve(title.firstElementChild);
+  }
+
+  function observeTitle(title) {
+    intersectionObserver.observe(title);
+    if (!visible.has(title)) return;
+
+    let content = title.firstElementChild;
+    if (title.childNodes.length !== 1 || !content?.classList.contains(contentClass)) {
+      content = document.createElement('span');
+      content.className = contentClass;
+      content.append(...title.childNodes);
+      title.append(content);
+      title.classList.add('song-title-viewport');
+    }
     resizeObserver.observe(title);
     resizeObserver.observe(content);
   }
@@ -48,8 +88,8 @@
         if (node.isConnected || node.nodeType !== Node.ELEMENT_NODE) continue;
         if (node.classList.contains(contentClass)) resizeObserver.unobserve(node);
         visitTitles(node, title => {
-          resizeObserver.unobserve(title);
-          if (title.firstElementChild) resizeObserver.unobserve(title.firstElementChild);
+          intersectionObserver.unobserve(title);
+          stopMeasuring(title);
         });
       }
       if (target.matches(titleSelector)) observeTitle(target);

@@ -116,12 +116,13 @@ body.app-body:has(> .site-artwork-backdrop) {
 }
 
 body:has(> .site-artwork-backdrop) :is(.app-sidebar, .app-header, .app-player-bar, .mobile-mini-player, .mobile-bottom-nav) {
-  background: var(--app-chrome-surface, #070809cf);
-  backdrop-filter: blur(18px);
+  background: var(--app-chrome-surface, #070809e8);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 body.app-body.has-current-track {
-  --app-chrome-surface: #0006;
+  --app-chrome-surface: #09090ba6;
   --bg-surface: #ffffff0a;
   --bg-surface-elevated: #ffffff18;
   --bg-surface-hover: #ffffff25;
@@ -1829,6 +1830,8 @@ h1, h2, h3, h4, h5 {
   padding: 8px 14px;
   gap: 14px;
   transform: none;
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 44px;
 }
 .view-list .song-card:hover {
   transform: none;
@@ -2583,6 +2586,13 @@ h1, h2, h3, h4, h5 {
   height: 6px;
 }
 
+#progressFillTrack {
+  translate: 0 -50%;
+  transform: scaleX(var(--progress-fraction, 0));
+  transform-origin: left center;
+  width: 100%;
+}
+
 /* Utilities Group */
 .player-utilities-group {
   display: flex;
@@ -2643,7 +2653,10 @@ h1, h2, h3, h4, h5 {
   left: 0;
   height: 2px;
   background: var(--accent);
-  transition: width 0.2s linear;
+  width: 100%;
+  transform: scaleX(var(--progress-fraction, 0));
+  transform-origin: left center;
+  transition: transform 0.2s linear;
 }
 
 .mini-player-body {
@@ -2839,6 +2852,8 @@ h1, h2, h3, h4, h5 {
   filter: blur(var(--np-blur)) brightness(.74) saturate(1.16);
   opacity: .82;
 }
+
+.now-playing-ambient.has-blurred-artwork img { filter: none; }
 
 .now-playing-ambient::before,
 .now-playing-ambient::after {
@@ -3064,10 +3079,12 @@ h1, h2, h3, h4, h5 {
 }
 
 #modalProgressFillTrack {
-  width: 0;
+  width: 100%;
   height: 100%;
   border-radius: inherit;
   background: var(--accent);
+  transform: scaleX(var(--progress-fraction, 0));
+  transform-origin: left center;
 }
 
 .now-playing-time-stamps {
@@ -4739,6 +4756,7 @@ html, body {
   .view-list .song-card {
     padding: 6px 10px !important;
     gap: 10px !important;
+    contain-intrinsic-block-size: auto 40px;
   }
   .view-list .song-card-media {
     width: 40px !important;
@@ -5004,11 +5022,11 @@ html, body {
     display: inline-block;
   }
 
-  .song-title-viewport.song-title-overflowing {
+  .song-title-viewport.song-title-visible.song-title-overflowing {
     text-overflow: clip !important;
   }
 
-  .song-title-overflowing > .song-title-text {
+  .song-title-visible.song-title-overflowing > .song-title-text {
     animation: scroll-song-title var(--title-duration) linear infinite;
   }
 }

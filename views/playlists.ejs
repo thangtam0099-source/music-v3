@@ -44,7 +44,7 @@
                 <a href="/playlists/<%= pl.id %>" class="playlist-card-link" aria-label="Xem <%= pl.name %>">
                   <div class="playlist-card-cover-wrap<%= pl.coverImg ? '' : ' playlist-cover-empty' %>">
                     <% if (pl.coverImg) { %>
-                      <img class="playlist-card-cover" src="<%= pl.coverImg %>" alt="<%= pl.name %>" loading="lazy">
+                      <img class="playlist-card-cover" src="<%= pl.coverImg %>" alt="<%= pl.name %>" loading="lazy" decoding="async">
                     <% } %>
                   </div>
                   <div class="playlist-card-info">
@@ -190,7 +190,7 @@
       }
     }, 3200);
   </script>
-  <script src="/js/player.js?v=4.11"></script>
+  <script src="/js/player.js?v=4.12"></script>
   <script src="/js/playlist.js?v=4.2"></script>
   <script src="/js/search.js?v=4.0"></script>
 </body>
