@@ -16,6 +16,7 @@
   const playerBar = document.getElementById('playerBar');
   const mobileMiniPlayer = document.getElementById('mobileMiniPlayer');
   const nowPlayingModal = document.getElementById('nowPlayingModal');
+  const siteArtworkBackdrop = document.getElementById('siteArtworkBackdrop');
   const queueCurrentTrack = document.getElementById('queueCurrentTrack');
 
   // Desktop Controls
@@ -441,6 +442,7 @@
   // ── UI SYNCHRONIZATION HELPERS ──────────────────────────────────
   function updatePlayIcons() {
     const icon = isPlaying ? SVG_PAUSE : SVG_PLAY;
+    document.body.classList.toggle('playback-active', isPlaying && !audio.paused && !audio.ended && !audio.error);
     queueCurrentTrack?.classList.toggle('is-playing', isPlaying && !!currentTrackData);
 
     if (playIcon) playIcon.innerHTML = icon;
@@ -510,20 +512,20 @@
     if (playerCoverWrap) playerCoverWrap.innerHTML = markup;
     if (miniPlayerCover) miniPlayerCover.innerHTML = markup;
 
-    if (nowPlayingModal?.classList.contains('open')) updateNowPlayingArtwork(imgSrc);
+    updateTrackArtwork(imgSrc);
   }
 
   function finishArtworkTransition() {
     artworkAnimations.forEach(animation => animation.cancel());
     artworkAnimations = [];
-    [nowPlayingArtCard, nowPlayingBackdrop].forEach(container => {
-      container.querySelectorAll('img').forEach(image => {
-        if (!artworkLayers.includes(image)) image.remove();
+    [nowPlayingArtCard, nowPlayingBackdrop, siteArtworkBackdrop].forEach(container => {
+      container.querySelectorAll(':scope > .now-playing-large-art, :scope > .now-playing-ambient').forEach(layer => {
+        if (!artworkLayers.includes(layer)) layer.remove();
       });
     });
   }
 
-  function renderNowPlayingArtwork(cover) {
+  function renderTrackArtwork(cover) {
     finishArtworkTransition();
     const previousLayers = artworkLayers;
     artworkLayers = [];
@@ -535,10 +537,15 @@
       const background = cover.cloneNode();
       background.className = '';
       background.alt = '';
+      const ambient = document.createElement('div');
+      ambient.className = 'now-playing-ambient';
+      ambient.append(background);
       nowPlayingArtCard.append(cover);
-      nowPlayingBackdrop.append(background);
-      artworkLayers = [cover, background];
-      updateArtworkHaze(cover);
+      nowPlayingBackdrop.append(ambient);
+      updateArtworkPalette(cover, ambient);
+      const siteAmbient = ambient.cloneNode(true);
+      siteArtworkBackdrop.append(siteAmbient);
+      artworkLayers = [cover, ambient, siteAmbient];
     }
 
     if (reducedMotion.matches) {
@@ -546,11 +553,15 @@
       return;
     }
 
-    const options = { duration: 280, easing: 'ease-out' };
-    artworkAnimations = previousLayers.map((layer, index) => {
+    const modalOptions = { duration: 280, easing: 'ease-out' };
+    const siteOptions = { duration: 750, easing: 'ease-in-out' };
+    artworkAnimations = previousLayers.map(layer => {
+      const isSite = layer.parentElement === siteArtworkBackdrop;
+      // Keep the old site colors beneath the incoming opaque layer during the crossfade.
+      const opacity = isSite && cover ? 1 : 0;
       const animation = layer.animate(
-        [{ opacity: index === 0 ? 1 : 0.78 }, { opacity: 0 }],
-        { ...options, fill: 'forwards' }
+        [{ opacity: 1 }, { opacity }],
+        { ...(isSite ? siteOptions : modalOptions), fill: 'forwards' }
       );
       animation.onfinish = () => {
         layer.remove();
@@ -561,12 +572,13 @@
     artworkLayers.forEach((layer, index) => {
       const frames = index === 0
         ? [{ opacity: 0, transform: 'scale(1.035)' }, { opacity: 1, transform: 'scale(1)' }]
-        : [{ opacity: 0 }, { opacity: 0.78 }];
+        : [{ opacity: 0 }, { opacity: 1 }];
+      const options = layer.parentElement === siteArtworkBackdrop ? siteOptions : modalOptions;
       artworkAnimations.push(layer.animate(frames, options));
     });
   }
 
-  function updateArtworkHaze(image) {
+  function updateArtworkPalette(image, ambient) {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 12;
     const context = canvas.getContext('2d', { willReadFrequently: true });
@@ -575,32 +587,42 @@
     try {
       context.drawImage(image, 0, 0, 12, 12);
       const pixels = context.getImageData(0, 0, 12, 12).data;
-      let red = 0, green = 0, blue = 0, total = 0;
-      for (let i = 0; i < pixels.length; i += 4) {
-        const spread = Math.max(pixels[i], pixels[i + 1], pixels[i + 2])
-          - Math.min(pixels[i], pixels[i + 1], pixels[i + 2]);
-        const weight = spread * pixels[i + 3];
-        red += pixels[i] * weight;
-        green += pixels[i + 1] * weight;
-        blue += pixels[i + 2] * weight;
-        total += weight;
+      const regions = [
+        { name: 'left', x: 2, y: 3 },
+        { name: 'right', x: 9, y: 4 },
+        { name: 'base', x: 6, y: 9 }
+      ];
+      for (const { name, x, y } of regions) {
+        let red = 0, green = 0, blue = 0, total = 0;
+        for (let i = 0; i < pixels.length; i += 4) {
+          const pixel = i / 4;
+          const r = pixels[i], g = pixels[i + 1], b = pixels[i + 2];
+          const distance = (pixel % 12 - x) ** 2 + (Math.floor(pixel / 12) - y) ** 2;
+          const chroma = Math.max(r, g, b) - Math.min(r, g, b);
+          const weight = (28 + chroma) * pixels[i + 3] / (14 + distance);
+          red += r * weight;
+          green += g * weight;
+          blue += b * weight;
+          total += weight;
+        }
+        if (!total) continue;
+        const color = [red, green, blue].map(channel => Math.round(channel / total)).join(' ');
+        ambient.style.setProperty(`--np-color-${name}`, `rgb(${color})`);
+        if (name === 'left') nowPlayingModal.style.setProperty('--np-haze', `rgb(${color} / 65%)`);
       }
-      if (!total) return;
-      const color = [red, green, blue].map(channel => Math.round(channel / total)).join(' ');
-      nowPlayingModal.style.setProperty('--np-haze', `color-mix(in srgb, rgb(${color}) 66%, #847762)`);
     } catch {
       // Artwork without CORS permission still supplies the backdrop.
     }
   }
 
-  function updateNowPlayingArtwork(src) {
+  function updateTrackArtwork(src) {
     const url = src || '';
     if (url === requestedArtwork) return;
     requestedArtwork = url;
     if (artworkRequest) artworkRequest.abort();
     artworkRequest = null;
     if (!url) {
-      renderNowPlayingArtwork(null);
+      renderTrackArtwork(null);
       return;
     }
 
@@ -612,14 +634,14 @@
       if (useCors) cover.crossOrigin = 'anonymous';
       cover.addEventListener('load', () => {
         artworkRequest = null;
-        renderNowPlayingArtwork(cover);
+        renderTrackArtwork(cover);
       }, { once: true, signal: request.signal });
       cover.addEventListener('error', () => {
         if (useCors) {
           load(false);
         } else {
           artworkRequest = null;
-          renderNowPlayingArtwork(null);
+          renderTrackArtwork(null);
         }
       }, { once: true, signal: request.signal });
       cover.src = url;
@@ -761,6 +783,7 @@
   });
 
   audio.addEventListener('error', e => {
+    document.body.classList.remove('playback-active');
     console.warn('[Audio] Source playback error:', e);
     showToast('⚠️ Không thể phát file nhạc này. Đang chuyển bài tiếp theo...', true);
     setTimeout(() => nextSong(), 1500);
@@ -772,7 +795,6 @@
     nowPlayingTrigger = document.activeElement;
     nowPlayingModal.classList.add('open');
     document.body.classList.add('modal-open');
-    updateNowPlayingArtwork(currentTrackData?.image);
     lyrics?.open();
     nowPlayingModal.querySelector('.now-playing-dismiss-btn').focus({ preventScroll: true });
   }
@@ -783,12 +805,6 @@
     lyrics?.close();
     nowPlayingModal.classList.remove('open');
     document.body.classList.remove('modal-open');
-    if (artworkRequest) {
-      artworkRequest.abort();
-      artworkRequest = null;
-      requestedArtwork = undefined;
-    }
-    finishArtworkTransition();
     window.closePlaylistPopup?.();
     nowPlayingTrigger?.focus({ preventScroll: true });
     nowPlayingTrigger = null;

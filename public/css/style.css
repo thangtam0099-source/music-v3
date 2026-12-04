@@ -33,11 +33,11 @@
   --text-muted: #64748b;
   --text-inverse: #090c12;
 
-  --accent: #10b981;
-  --accent-hover: #059669;
-  --accent-active: #047857;
-  --accent-light: rgba(16, 185, 129, 0.15);
-  --accent-glow: rgba(16, 185, 129, 0.35);
+  --accent: #fff;
+  --accent-hover: #e5e5e5;
+  --accent-active: #ccc;
+  --accent-light: #ffffff26;
+  --accent-glow: #ffffff29;
 
   --danger: #ef4444;
   --danger-light: rgba(239, 68, 68, 0.15);
@@ -85,6 +85,76 @@ body.app-body {
   background-attachment: fixed;
   background-position: center;
   transition: background-color var(--transition-normal), color var(--transition-normal);
+}
+
+body.app-body:has(> .site-artwork-backdrop) {
+  isolation: isolate;
+  background: #000;
+}
+
+.site-artwork-backdrop {
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  --np-blur: clamp(48px, 6vw, 100px);
+}
+
+.site-artwork-backdrop .now-playing-ambient {
+  --np-color-left: #2c333a;
+  --np-color-right: #20252c;
+  --np-color-base: #161c23;
+  background: #000;
+}
+
+.site-artwork-backdrop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(160deg, #0003, #0008 62%, #000b);
+}
+
+body:has(> .site-artwork-backdrop) :is(.app-sidebar, .app-header, .app-player-bar, .mobile-mini-player, .mobile-bottom-nav) {
+  background: var(--app-chrome-surface, #070809cf);
+  backdrop-filter: blur(18px);
+}
+
+body.app-body.playback-active {
+  --app-chrome-surface: #0006;
+  --bg-surface: #ffffff0a;
+  --bg-surface-elevated: #ffffff18;
+  --bg-surface-hover: #ffffff25;
+  --bg-translucent: #0006;
+  --border-subtle: #ffffff14;
+  --text-secondary: #d5ced6;
+  --text-muted: #c0b8c3;
+}
+
+body.app-body.playback-active :is(.view-list .song-card, .track-list-row):not(.active, :hover) {
+  background: transparent;
+  border-color: transparent;
+}
+
+body.app-body.playback-active :is(.song-card.active, .track-list-row.active, .nav-link.active) {
+  background: var(--bg-surface-elevated);
+  border-color: var(--border-subtle);
+}
+
+body.app-body.playback-active :is(.btn-green, .sort-pill-btn.active, .ctrl-play-pause-btn, .mini-btn-play-pause, .modal-play-btn) {
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--border-medium);
+  box-shadow: none;
+  color: var(--text-primary);
+}
+
+body.app-body.playback-active :is(.btn-green, .sort-pill-btn.active, .ctrl-play-pause-btn, .mini-btn-play-pause, .modal-play-btn):hover {
+  background: var(--bg-surface-hover);
+}
+
+body.app-body.playback-active :is(.app-drawer, .app-modal-box, .app-playlist-popover, .header-dropdown-menu, .search-suggestions-popover) {
+  --bg-surface: #121014d9;
+  backdrop-filter: blur(20px);
 }
 
 body.modal-open {
@@ -173,7 +243,7 @@ h1, h2, h3, h4, h5 {
 
 .btn-green {
   background: var(--accent);
-  color: #ffffff;
+  color: var(--text-inverse);
   box-shadow: 0 4px 14px var(--accent-glow);
 }
 .btn-green:hover {
@@ -293,7 +363,7 @@ h1, h2, h3, h4, h5 {
   width: 36px;
   height: 36px;
   background: var(--accent);
-  color: #ffffff;
+  color: var(--text-inverse);
   border-radius: var(--radius-sm);
   display: flex;
   align-items: center;
@@ -469,7 +539,7 @@ h1, h2, h3, h4, h5 {
   height: 32px;
   border-radius: var(--radius-pill);
   background: var(--accent);
-  color: #ffffff;
+  color: var(--text-inverse);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -777,7 +847,7 @@ h1, h2, h3, h4, h5 {
   height: 32px;
   border-radius: var(--radius-pill);
   background: var(--accent);
-  color: #ffffff;
+  color: var(--text-inverse);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -832,7 +902,7 @@ h1, h2, h3, h4, h5 {
   height: 28px;
   border-radius: var(--radius-pill);
   background: var(--accent);
-  color: #ffffff;
+  color: var(--text-inverse);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -976,7 +1046,7 @@ h1, h2, h3, h4, h5 {
 .banner-badge {
   display: inline-block;
   background: var(--accent);
-  color: #ffffff;
+  color: var(--text-inverse);
   font-size: 0.72rem;
   font-weight: 700;
   text-transform: uppercase;
@@ -1573,7 +1643,7 @@ h1, h2, h3, h4, h5 {
 }
 .sort-pill-btn.active {
   background: var(--accent);
-  color: #ffffff;
+  color: var(--text-inverse);
   border-color: var(--accent);
   box-shadow: 0 2px 8px var(--accent-glow);
 }
@@ -2385,7 +2455,7 @@ h1, h2, h3, h4, h5 {
   top: 4px;
   right: 4px;
   background: var(--accent);
-  color: #ffffff;
+  color: var(--text-inverse);
   font-size: 0.55rem;
   font-weight: 900;
   width: 12px;
@@ -2405,7 +2475,7 @@ h1, h2, h3, h4, h5 {
   height: 44px;
   border-radius: var(--radius-pill);
   background: var(--accent);
-  color: #ffffff;
+  color: var(--text-inverse);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2633,7 +2703,7 @@ h1, h2, h3, h4, h5 {
   height: 36px;
   border-radius: var(--radius-pill);
   background: var(--accent);
-  color: #ffffff;
+  color: var(--text-inverse);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2705,7 +2775,7 @@ h1, h2, h3, h4, h5 {
   height: 22px;
   border-radius: var(--radius-pill);
   background: var(--accent);
-  color: #ffffff;
+  color: var(--text-inverse);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2741,18 +2811,74 @@ h1, h2, h3, h4, h5 {
 
 .now-playing-backdrop {
   overflow: hidden;
+  background: radial-gradient(ellipse at 18% 22%, #263d3c, #111e26 52%, #0b1218);
 }
 
-.now-playing-backdrop img {
+.now-playing-ambient {
+  --np-color-left: #4c555e;
+  --np-color-right: #384b61;
+  --np-color-base: #333b4b;
   position: absolute;
   inset: 0;
-  width: 100%;
-  height: 100%;
+  isolation: isolate;
+  overflow: hidden;
+}
+
+.now-playing-ambient img,
+.now-playing-ambient::before,
+.now-playing-ambient::after {
+  position: absolute;
+  inset: -12%;
+  width: 124%;
+  height: 124%;
+}
+
+.now-playing-ambient img {
   object-fit: cover;
   object-position: center 42%;
-  transform: scale(1.32);
-  filter: blur(var(--np-blur)) brightness(0.72) saturate(1.22);
-  opacity: 0.78;
+  filter: blur(var(--np-blur)) brightness(.74) saturate(1.16);
+  opacity: .82;
+}
+
+.now-playing-ambient::before,
+.now-playing-ambient::after {
+  content: '';
+  z-index: 1;
+}
+
+.now-playing-ambient::before {
+  background:
+    radial-gradient(ellipse at 28% 35%, color-mix(in srgb, var(--np-color-left) 75%, transparent), transparent 54%),
+    radial-gradient(ellipse at 76% 73%, color-mix(in srgb, var(--np-color-base) 64%, transparent), transparent 56%);
+}
+
+.now-playing-ambient::after {
+  background: radial-gradient(ellipse at 70% 32%, color-mix(in srgb, var(--np-color-right) 72%, transparent), transparent 54%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :is(.now-playing-modal.open, .site-artwork-backdrop) .now-playing-ambient img {
+    animation: cover-ambient-drift 32s ease-in-out infinite alternate;
+  }
+  :is(.now-playing-modal.open, .site-artwork-backdrop) .now-playing-ambient::before {
+    animation: cover-ambient-drift 19s ease-in-out infinite alternate-reverse;
+  }
+  :is(.now-playing-modal.open, .site-artwork-backdrop) .now-playing-ambient::after {
+    animation: cover-ambient-orbit 26s ease-in-out infinite alternate;
+  }
+  .modal-open .site-artwork-backdrop .now-playing-ambient img,
+  .modal-open .site-artwork-backdrop .now-playing-ambient::before,
+  .modal-open .site-artwork-backdrop .now-playing-ambient::after { animation-play-state: paused; }
+}
+
+@keyframes cover-ambient-drift {
+  from { transform: translate3d(-5%, -3%, 0) scale(1.04); }
+  to { transform: translate3d(6%, 4%, 0) scale(1.15); }
+}
+
+@keyframes cover-ambient-orbit {
+  from { transform: translate3d(5%, -6%, 0) scale(1.04); }
+  to { transform: translate3d(-7%, 6%, 0) scale(1.12); }
 }
 
 .now-playing-overlay-shade {
@@ -3721,7 +3847,7 @@ h1, h2, h3, h4, h5 {
   align-items: center;
   justify-content: center;
   background-color: var(--bg-canvas);
-  background-image: var(--auth-bg-img, radial-gradient(circle at 50% 10%, rgba(16, 185, 129, 0.15), transparent 70%));
+  background-image: var(--auth-bg-img, radial-gradient(circle at 50% 10%, var(--accent-light), transparent 70%));
   background-size: cover;
   background-position: center;
   padding: 24px 16px;

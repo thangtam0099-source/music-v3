@@ -82,7 +82,7 @@ body.admin-body { overflow-x: clip !important; }
 
 .admin-sidebar .nav-link[aria-current="page"] {
   background: var(--accent-light);
-  color: #6ee7b7;
+  color: var(--accent);
 }
 
 .admin-sidebar .nav-link svg {
@@ -160,8 +160,7 @@ body.admin-body { overflow-x: clip !important; }
 
 .admin-body :is(.btn-outline, .btn-secondary):hover { background: var(--bg-surface-hover); }
 .admin-body .btn-secondary { background: var(--bg-surface-elevated); }
-.admin-body .btn-green { color: #061c15; background: #34d399; box-shadow: none; }
-.admin-body .btn-green:hover { background: #6ee7b7; box-shadow: none; }
+.admin-body .btn-green { box-shadow: none; }
 .admin-body .btn-ghost-danger { color: #fca5a5; }
 
 .admin-body .alert {
@@ -175,7 +174,7 @@ body.admin-body { overflow-x: clip !important; }
   overflow-wrap: anywhere;
 }
 
-.admin-body .alert-success { color: #a7f3d0; }
+.admin-body .alert-success { color: var(--text-primary); }
 .admin-body .alert-error { color: #fca5a5; }
 
 .admin-table-wrap { container-type: inline-size; }
@@ -453,7 +452,7 @@ body.admin-body { overflow-x: clip !important; }
 }
 
 .admin-body .zone-label { color: var(--text-secondary); font-size: .82rem; pointer-events: none; }
-.admin-body .zone-label strong { color: #6ee7b7; }
+.admin-body .zone-label strong { color: var(--accent); }
 
 .admin-body .upload-progress {
   display: none;
@@ -465,7 +464,7 @@ body.admin-body { overflow-x: clip !important; }
 
 .admin-body .upload-progress-bar { width: 0%; height: 100%; background: var(--accent); }
 .admin-body .upload-status { display: none; font-size: .8rem; color: var(--text-secondary); overflow-wrap: anywhere; }
-.admin-body .upload-status.ok { color: #6ee7b7; }
+.admin-body .upload-status.ok { color: var(--text-primary); }
 .admin-body .upload-status.error { color: #fca5a5; }
 
 .admin-body .upload-preview:empty { display: none; }

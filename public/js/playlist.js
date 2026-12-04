@@ -167,7 +167,7 @@
       .then(data => {
         if (data.ok) {
           if (typeof window.showToast === 'function') {
-            window.showToast(`✅ Đã thêm "${songTitle}" vào "${plName}"!`);
+            window.showToast(`✓ Đã thêm "${songTitle}" vào "${plName}"!`);
           }
           closePlaylistPopup();
         } else {

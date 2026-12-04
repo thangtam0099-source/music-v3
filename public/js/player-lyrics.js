@@ -82,7 +82,7 @@
       stopScroll();
       const start = scroll.scrollTop;
       const target = Math.max(0, Math.min(scroll.scrollHeight - scroll.clientHeight,
-        current.offsetTop + current.offsetHeight / 2 - scroll.clientHeight * 0.42));
+        current.offsetTop + current.offsetHeight / 2 - scroll.clientHeight * 0.38));
       if (instant || motion.matches || Math.abs(target - start) < 1) {
         scroll.scrollTop = target;
         return;

@@ -3,7 +3,7 @@
 <head>
   <%- include('partials/head') %>
   <title>Quản trị hệ thống — Tâm Music</title>
-  <link rel="stylesheet" href="/css/admin.css">
+  <link rel="stylesheet" href="/css/admin.css?v=2">
   <% if (page === 'songs') { %><link rel="stylesheet" href="/css/admin-lyrics.css"><% } %>
 </head>
 <body class="app-body admin-body">
@@ -200,7 +200,7 @@
               <div class="upload-progress" id="mp3Progress"><div class="upload-progress-bar" id="mp3Bar"></div></div>
               <div class="upload-status" id="mp3Status"></div>
               <% if (editSong && editSong.music_file) { %>
-                <span class="current-file">✅ Đã có file nhạc — để trống nếu không đổi</span>
+                <span class="current-file">✓ Đã có file nhạc — để trống nếu không đổi</span>
               <% } %>
             </div>
 
@@ -619,7 +619,7 @@ async function uploadFile(input, type, zoneId, hiddenInputId, statusId) {
     clearInterval(observer);
     document.getElementById(hiddenInputId).value = url;
 
-    statusEl.textContent = '✅ Tải lên thành công!';
+    statusEl.textContent = '✓ Tải lên thành công!';
     statusEl.className   = 'upload-status ok';
     document.getElementById(barId).style.width = '100%';
 
@@ -659,7 +659,7 @@ async function uploadSettingFile(input, hiddenInputId, zoneId, previewId, status
     const url = await cloudinaryUpload(file, 'image', barId);
 
     document.getElementById(hiddenInputId).value = url;
-    statusEl.textContent = '✅ Tải lên xong, bấm Lưu để cập nhật';
+    statusEl.textContent = '✓ Tải lên xong, bấm Lưu để cập nhật';
     statusEl.className   = 'upload-status ok';
     document.getElementById(barId).style.width = '100%';
 
