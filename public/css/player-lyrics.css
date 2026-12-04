@@ -166,11 +166,6 @@ html[data-theme="light"] .player-lyrics {
 
 .player-lyric-sweep { display: none; }
 
-.player-lyric-token {
-  display: inline-block;
-  max-inline-size: 100%;
-}
-
 .player-lyric-translation {
   display: none;
   margin-top: .32em;
@@ -197,7 +192,6 @@ html[data-theme="light"] .player-lyrics {
       inset: 0;
       display: block;
       opacity: 0;
-      filter: drop-shadow(0 0 .09em var(--lyric-glow));
       transition: opacity var(--lyric-motion);
       pointer-events: none;
       user-select: none;
@@ -209,21 +203,27 @@ html[data-theme="light"] .player-lyrics {
       transition: none;
     }
 
-    .player-lyric-token {
-      transition: transform 180ms ease-out;
+    .player-lyric-glyph {
+      position: relative;
+      top: 0;
+      transition: top 180ms ease-out;
     }
 
-    .player-lyric-line[aria-current="true"] .player-lyric-token {
-      transform: scale(var(--word-scale, 1));
+    .player-lyric-line[aria-current="true"] .player-lyric-glyph {
+      top: var(--glyph-top, 0);
       transition: none;
     }
 
-    .player-lyric-sweep .player-lyric-word {
-      --word-progress: 0%;
-      --sweep-feather: min(.12em, var(--word-progress), 100% - var(--word-progress));
+    .player-lyric-line[aria-current="true"] .player-lyric-glyph[data-glowing] {
+      filter: drop-shadow(0 0 .1em color-mix(in srgb, var(--lyric-glow) var(--glyph-halo), transparent));
+    }
+
+    .player-lyric-sweep .player-lyric-glyph {
+      --glyph-progress: 0%;
+      --sweep-feather: min(.12em, var(--glyph-progress), 100% - var(--glyph-progress));
       background: linear-gradient(90deg,
-        var(--lyric-active) calc(var(--word-progress) - var(--sweep-feather)),
-        transparent calc(var(--word-progress) + var(--sweep-feather)));
+        var(--lyric-active) calc(var(--glyph-progress) - var(--sweep-feather)),
+        transparent calc(var(--glyph-progress) + var(--sweep-feather)));
       background-clip: text;
       color: transparent;
     }

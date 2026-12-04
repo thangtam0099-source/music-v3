@@ -13,7 +13,10 @@
   const LYRIC_ANCHOR = 0.36;
   const LYRIC_TOP_INSET = 0.14;
   const LAST_LINE_FALLBACK_DURATION = 4;
-  const WORD_SCALE_LIFT = 0.07;
+  const GLYPH_LIFT = 0.052;
+  const GLYPH_LIFT_TIME = 0.58;
+  const GLYPH_LIFT_LEAD = 0.04;
+  const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 
   function buildSweep(label, segments) {
     const unlit = document.createElement('span');
@@ -23,39 +26,35 @@
     sweep.setAttribute('aria-hidden', 'true');
     label.append(unlit, sweep);
 
-    let token;
     return segments.map(({ text, start, end }) => {
-      const length = text.replace(/\s/g, '').length;
-      const pieces = [];
+      const characters = Array.from(graphemes.segment(text.trim()), ({ segment }) => segment);
+      // Give spaces a short share of the sweep without delaying the start or end of a cue.
+      const weight = characters.reduce((total, character) => total + (character.trim() ? 1 : 0.45), 0);
+      const leading = text.slice(0, text.length - text.trimStart().length);
+      const trailing = text.trimStart().slice(text.trim().length);
+      unlit.append(leading);
+      sweep.append(leading);
+      const glyphs = [];
       let offset = 0;
-      for (const part of text.match(/\s+|\S+/g) || []) {
-        if (!part.trim()) {
-          unlit.append(part);
-          sweep.append(part);
-          token = undefined;
+      for (const character of characters) {
+        if (!character.trim()) {
+          unlit.append(character);
+          sweep.append(character);
+          offset += 0.45;
           continue;
         }
-
-        // Timestamp markers can split a word. Keep its pieces in one wrapper.
-        let lift;
-        if (!token) {
-          const base = document.createElement('span');
-          base.className = 'player-lyric-token';
-          const lit = base.cloneNode();
-          unlit.append(base);
-          sweep.append(lit);
-          token = lift = { base, lit, scale: 1 };
-        }
-        const element = document.createElement('span');
-        element.className = 'player-lyric-word';
-        element.textContent = part;
-        token.lit.append(element);
-        token.base.append(element.cloneNode(true));
-        const from = offset / length;
-        offset += part.length;
-        pieces.push({ element, from, to: offset / length, lift, progress: 0 });
+        const lit = document.createElement('span');
+        lit.className = 'player-lyric-glyph';
+        lit.textContent = character;
+        const base = lit.cloneNode(true);
+        unlit.append(base);
+        sweep.append(lit);
+        glyphs.push({ base, lit, offset: offset / weight, progress: 0, lift: 0, glow: 0 });
+        offset++;
       }
-      return { start, end, pieces };
+      unlit.append(trailing);
+      sweep.append(trailing);
+      return { start, end, glyphs, weight };
     });
   }
 
@@ -82,7 +81,7 @@
     let mode = 'closed';
     let lines = [];
     let lineButtons = [];
-    let wordElements = [];
+    let glyphSegments = [];
     let playbackFrame = 0;
     let showTranslation = false;
     let activeIndex = -1;
@@ -126,7 +125,7 @@
       translationToggle.hidden = true;
       lines = [];
       lineButtons = [];
-      wordElements = [];
+      glyphSegments = [];
       stopTracking();
       activeIndex = -1;
       scroll.scrollTop = 0;
@@ -201,7 +200,7 @@
         updateProximity(previous);
         centerLine(instant);
       }
-      if (!motion.matches) paintWords(time);
+      if (!motion.matches) paintSweep(time);
       if (audio.paused || audio.ended || document.hidden) {
         stopTracking();
       } else if (!playbackFrame) {
@@ -209,36 +208,43 @@
       }
     }
 
-    function paintWords(time) {
-      for (const segment of wordElements[activeIndex] || []) {
+    function paintSweep(time) {
+      for (const segment of glyphSegments[activeIndex] || []) {
         const end = segment.end ?? (Number.isFinite(audio.duration)
           ? audio.duration
           : segment.start + LAST_LINE_FALLBACK_DURATION);
         const elapsed = time - segment.start;
         const duration = Math.max(0, end - segment.start);
-        for (const piece of segment.pieces) {
-          const sinceEntry = elapsed - duration * piece.from;
-          const sweepTime = duration * (piece.to - piece.from);
+        const sweepTime = duration / segment.weight;
+        for (const glyph of segment.glyphs) {
+          const sinceEntry = elapsed - duration * glyph.offset;
           const fraction = sinceEntry < 0 ? 0 : sweepTime === 0 ? 1 : Math.min(1, sinceEntry / sweepTime);
           const progress = Math.round(fraction * 1000) / 10;
-          if (piece.progress !== progress) {
-            piece.progress = progress;
-            piece.element.style.setProperty('--word-progress', `${progress}%`);
+          if (glyph.progress !== progress) {
+            glyph.progress = progress;
+            glyph.lit.style.setProperty('--glyph-progress', `${progress}%`);
           }
-          if (piece.lift) paintLift(piece.lift, sinceEntry, sweepTime);
+          paintGlyphMotion(glyph, sinceEntry, sweepTime);
         }
       }
     }
 
-    function paintLift(token, elapsed, sweepTime) {
-      // Ease in and out on the playback clock, with a short tail for quick words.
-      const liftTime = Math.max(0.28, Math.min(0.55, sweepTime * 1.25));
-      const phase = Math.max(0, Math.min(1, elapsed / liftTime));
-      const scale = Math.round((1 + WORD_SCALE_LIFT * Math.sin(Math.PI * phase) ** 2) * 1000) / 1000;
-      if (token.scale === scale) return;
-      token.scale = scale;
-      token.lit.style.setProperty('--word-scale', scale);
-      token.base.style.setProperty('--word-scale', scale);
+    function paintGlyphMotion(glyph, elapsed, sweepTime) {
+      // Neighboring letters overlap in motion, making the lift travel with the sweep.
+      const phase = Math.max(0, Math.min(1, (elapsed + GLYPH_LIFT_LEAD) / GLYPH_LIFT_TIME));
+      const lift = Math.round(GLYPH_LIFT * Math.sin(Math.PI * phase) ** 2 * 1000) / 1000;
+      if (glyph.lift !== lift) {
+        glyph.lift = lift;
+        glyph.base.style.setProperty('--glyph-top', `${-lift}em`);
+        glyph.lit.style.setProperty('--glyph-top', `${-lift}em`);
+      }
+      const glowPhase = Math.max(0, Math.min(1, (elapsed - sweepTime) / 0.28));
+      const glow = elapsed <= 0 ? 0 : Math.round((1 - glowPhase) ** 2 * 100);
+      if (glyph.glow !== glow) {
+        glyph.glow = glow;
+        glyph.lit.style.setProperty('--glyph-halo', `${glow}%`);
+        glyph.lit.toggleAttribute('data-glowing', glow > 0);
+      }
     }
 
     function trackPlayback() {
@@ -295,7 +301,7 @@
           // Some enhanced LRC files omit the final end marker.
           end: segment.end ?? Math.min(nextTime ?? Infinity, segment.start + 0.8)
         })) ?? [{ text, start: time, end: nextTime }];
-        wordElements[index] = buildSweep(label, segments);
+        glyphSegments[index] = buildSweep(label, segments);
         button.append(label);
         if (translations.has(time)) {
           const translation = document.createElement('span');
