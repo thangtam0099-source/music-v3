@@ -179,7 +179,7 @@ html[data-theme="light"] .player-lyrics {
 
 @supports (background-clip: text) {
   @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-    .player-lyric-text.has-timed-words { opacity: 1; }
+    .player-lyric-text { opacity: 1; }
 
     .player-lyric-unlit {
       display: block;

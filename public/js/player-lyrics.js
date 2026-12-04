@@ -12,6 +12,7 @@
   const SCROLL_RESPONSE = 21;
   const LYRIC_ANCHOR = 0.36;
   const LYRIC_TOP_INSET = 0.14;
+  const LAST_LINE_FALLBACK_DURATION = 4;
 
   window.createPlayerLyrics = function (modal, audio, seek) {
     const panel = modal.querySelector('#playerLyrics');
@@ -165,8 +166,12 @@
 
     function paintWords(time) {
       for (const word of wordElements[activeIndex] || []) {
+        const end = word.end ?? (Number.isFinite(audio.duration)
+          ? audio.duration
+          : word.start + LAST_LINE_FALLBACK_DURATION);
         const elapsed = time - word.start;
-        const fraction = elapsed < 0 ? 0 : word.end <= word.start ? 1 : Math.min(1, elapsed / (word.end - word.start));
+        const duration = end - word.start;
+        const fraction = elapsed < 0 ? 0 : duration <= 0 ? 1 : Math.min(1, elapsed / duration);
         const progress = Math.round(fraction * 1000) / 10;
         if (word.progress === progress) continue;
         word.progress = progress;
@@ -221,28 +226,26 @@
         button.className = 'player-lyric-line';
         const label = document.createElement('span');
         label.className = 'player-lyric-text';
-        if (words) {
-          const sweep = document.createElement('span');
-          sweep.setAttribute('aria-hidden', 'true');
-          sweep.className = 'player-lyric-sweep';
-          wordElements[index] = words.map(({ text, start, end }) => {
-            const element = document.createElement('span');
-            element.className = 'player-lyric-word';
-            element.textContent = text;
-            sweep.append(element);
-            // Some enhanced LRC files omit the final end marker.
-            const finish = end ?? Math.min(lines[index + 1]?.time ?? Infinity, start + 0.8);
-            return { element, start, end: finish };
-          });
-          // Identical inline spans keep both layers aligned when the lyric wraps.
-          const unlit = sweep.cloneNode(true);
-          unlit.removeAttribute('aria-hidden');
-          unlit.className = 'player-lyric-unlit';
-          label.classList.add('has-timed-words');
-          label.append(unlit, sweep);
-        } else {
-          label.textContent = text;
-        }
+        const nextTime = lines[index + 1]?.time;
+        // Without word timing, sweep across the whole cue until the next timestamp.
+        const segments = words ?? [{ text, start: time, end: nextTime }];
+        const sweep = document.createElement('span');
+        sweep.setAttribute('aria-hidden', 'true');
+        sweep.className = 'player-lyric-sweep';
+        wordElements[index] = segments.map(({ text, start, end }) => {
+          const element = document.createElement('span');
+          element.className = 'player-lyric-word';
+          element.textContent = text;
+          sweep.append(element);
+          // Some enhanced LRC files omit the final end marker.
+          const finish = end === null ? Math.min(nextTime ?? Infinity, start + 0.8) : end;
+          return { element, start, end: finish };
+        });
+        // Identical inline spans keep both layers aligned when the lyric wraps.
+        const unlit = sweep.cloneNode(true);
+        unlit.removeAttribute('aria-hidden');
+        unlit.className = 'player-lyric-unlit';
+        label.append(unlit, sweep);
         button.append(label);
         if (translations.has(time)) {
           const translation = document.createElement('span');
@@ -435,7 +438,7 @@
       syncLine(true);
       centerLine(true);
     });
-    for (const event of ['timeupdate', 'playing', 'pause', 'ended', 'seeking', 'seeked', 'loadedmetadata']) {
+    for (const event of ['timeupdate', 'playing', 'pause', 'ended', 'seeking', 'seeked', 'loadedmetadata', 'durationchange']) {
       audio.addEventListener(event, () => {
         if (panel.hidden) return;
         syncLine(event === 'seeking' || event === 'loadedmetadata');
