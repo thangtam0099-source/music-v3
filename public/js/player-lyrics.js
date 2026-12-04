@@ -9,7 +9,7 @@
     error: 'Chưa thể tải lời bài hát.'
   };
   const REFRESH_INTERVAL = 20_000;
-  const SCROLL_DURATION = 480;
+  const SCROLL_RESPONSE = 17;
 
   window.createPlayerLyrics = function (modal, audio, seek) {
     const panel = modal.querySelector('#playerLyrics');
@@ -32,11 +32,15 @@
     let lines = [];
     let lineButtons = [];
     let wordElements = [];
-    let wordFrame = 0;
+    let playbackFrame = 0;
     let showTranslation = false;
     let activeIndex = -1;
     let browsing = false;
     let scrollFrame = 0;
+    let scrollTarget = 0;
+    let scrollPosition = 0;
+    let scrollVelocity = 0;
+    let scrollTime = 0;
     let incoming;
     let outgoing;
     let lastRequest = 0;
@@ -44,6 +48,12 @@
     function stopScroll() {
       cancelAnimationFrame(scrollFrame);
       scrollFrame = 0;
+      scrollVelocity = 0;
+    }
+
+    function stopTracking() {
+      cancelAnimationFrame(playbackFrame);
+      playbackFrame = 0;
     }
 
     function setBrowsing(value) {
@@ -66,8 +76,7 @@
       lines = [];
       lineButtons = [];
       wordElements = [];
-      cancelAnimationFrame(wordFrame);
-      wordFrame = 0;
+      stopTracking();
       activeIndex = -1;
       scroll.scrollTop = 0;
       panel.dataset.state = 'status';
@@ -79,21 +88,36 @@
       // Empty cues pause the highlight. Keep the viewport in place until the next lyric.
       const current = activeIndex < 0 ? content.firstElementChild : lineButtons[activeIndex];
       if (!current) return;
-      stopScroll();
-      const start = scroll.scrollTop;
       const target = Math.max(0, Math.min(scroll.scrollHeight - scroll.clientHeight,
         current.offsetTop + current.offsetHeight / 2 - scroll.clientHeight * 0.38));
-      if (instant || motion.matches || Math.abs(target - start) < 1) {
+      if (instant || motion.matches || document.hidden) {
+        stopScroll();
         scroll.scrollTop = target;
         return;
       }
-      const started = performance.now();
-      function step(now) {
-        const progress = Math.min(1, (now - started) / SCROLL_DURATION);
-        scroll.scrollTop = start + (target - start) * (1 - (1 - progress) ** 3);
-        scrollFrame = progress < 1 ? requestAnimationFrame(step) : 0;
+      scrollTarget = target;
+      if (scrollFrame || Math.abs(target - scroll.scrollTop) < 1) return;
+      scrollPosition = scroll.scrollTop;
+      scrollTime = performance.now();
+      scrollFrame = requestAnimationFrame(moveScroll);
+    }
+
+    function moveScroll(now) {
+      const seconds = Math.max(0, now - scrollTime) / 1000;
+      const distance = scrollPosition - scrollTarget;
+      const momentum = scrollVelocity + SCROLL_RESPONSE * distance;
+      const decay = Math.exp(-SCROLL_RESPONSE * seconds);
+      // A critically damped spring keeps its velocity when the next cue changes the target.
+      scrollPosition = scrollTarget + (distance + momentum * seconds) * decay;
+      scrollVelocity = (scrollVelocity - SCROLL_RESPONSE * momentum * seconds) * decay;
+      scrollTime = now;
+      if (Math.abs(scrollPosition - scrollTarget) < 0.5 && Math.abs(scrollVelocity) < 8) {
+        scroll.scrollTop = scrollTarget;
+        stopScroll();
+        return;
       }
-      scrollFrame = requestAnimationFrame(step);
+      scroll.scrollTop = scrollPosition;
+      scrollFrame = requestAnimationFrame(moveScroll);
     }
 
     function updateProximity(previous) {
@@ -113,7 +137,8 @@
 
     function syncLine(instant = false) {
       if (panel.hidden || outgoing || !lines.length || audio.readyState < 1) return;
-      const index = window.TamLyricsFormat.activeLineAt(lines, audio.currentTime);
+      const time = audio.currentTime;
+      const index = window.TamLyricsFormat.activeLineAt(lines, time);
       if (index !== activeIndex) {
         const previous = activeIndex;
         lineButtons[previous]?.removeAttribute('aria-current');
@@ -122,23 +147,28 @@
         updateProximity(previous);
         centerLine(instant);
       }
-      paintWords();
-      if (!wordFrame && !audio.paused && !motion.matches && wordElements[index]?.length) {
-        wordFrame = requestAnimationFrame(animateWords);
+      if (!motion.matches) paintWords(time);
+      if (audio.paused || audio.ended || document.hidden) {
+        stopTracking();
+      } else if (!playbackFrame) {
+        playbackFrame = requestAnimationFrame(trackPlayback);
       }
     }
 
-    function paintWords() {
-      for (const { element, start, end } of wordElements[activeIndex] || []) {
-        const elapsed = audio.currentTime - start;
-        const fraction = elapsed < 0 ? 0 : end <= start ? 1 : Math.min(1, elapsed / (end - start));
-        element.style.setProperty('--word-progress', `${fraction * 100}%`);
+    function paintWords(time) {
+      for (const word of wordElements[activeIndex] || []) {
+        const elapsed = time - word.start;
+        const fraction = elapsed < 0 ? 0 : word.end <= word.start ? 1 : Math.min(1, elapsed / (word.end - word.start));
+        const progress = Math.round(fraction * 1000) / 10;
+        if (word.progress === progress) continue;
+        word.progress = progress;
+        word.element.style.setProperty('--word-progress', `${progress}%`);
       }
     }
 
-    function animateWords() {
-      wordFrame = 0;
-      syncLine();
+    function trackPlayback() {
+      playbackFrame = 0;
+      syncLine(audio.seeking);
     }
 
     function applyTranslation() {
@@ -279,6 +309,7 @@
       const opacity = getComputedStyle(content).opacity;
       incoming?.cancel();
       stopScroll();
+      stopTracking();
       if (content.contains(document.activeElement) || document.activeElement === follow) {
         heading.focus({ preventScroll: true });
       }
@@ -350,7 +381,11 @@
       }
       syncLine();
     });
-    for (const event of ['timeupdate', 'playing', 'pause', 'seeking', 'seeked', 'loadedmetadata']) {
+    document.addEventListener('visibilitychange', () => {
+      syncLine(true);
+      centerLine(true);
+    });
+    for (const event of ['timeupdate', 'playing', 'pause', 'ended', 'seeking', 'seeked', 'loadedmetadata']) {
       audio.addEventListener(event, () => {
         if (panel.hidden) return;
         syncLine(event === 'seeking' || event === 'loadedmetadata');

@@ -253,6 +253,7 @@
     currentIdx = idx;
     const song = songList[idx];
     currentTrackData = song;
+    document.body.classList.add('has-current-track');
 
     // Load audio source
     if (audio.src !== song.src) {
@@ -442,7 +443,6 @@
   // ── UI SYNCHRONIZATION HELPERS ──────────────────────────────────
   function updatePlayIcons() {
     const icon = isPlaying ? SVG_PAUSE : SVG_PLAY;
-    document.body.classList.toggle('playback-active', isPlaying && !audio.paused && !audio.ended && !audio.error);
     queueCurrentTrack?.classList.toggle('is-playing', isPlaying && !!currentTrackData);
 
     if (playIcon) playIcon.innerHTML = icon;
@@ -783,7 +783,6 @@
   });
 
   audio.addEventListener('error', e => {
-    document.body.classList.remove('playback-active');
     console.warn('[Audio] Source playback error:', e);
     showToast('⚠️ Không thể phát file nhạc này. Đang chuyển bài tiếp theo...', true);
     setTimeout(() => nextSong(), 1500);

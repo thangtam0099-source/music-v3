@@ -120,7 +120,7 @@ body:has(> .site-artwork-backdrop) :is(.app-sidebar, .app-header, .app-player-ba
   backdrop-filter: blur(18px);
 }
 
-body.app-body.playback-active {
+body.app-body.has-current-track {
   --app-chrome-surface: #0006;
   --bg-surface: #ffffff0a;
   --bg-surface-elevated: #ffffff18;
@@ -131,28 +131,28 @@ body.app-body.playback-active {
   --text-muted: #c0b8c3;
 }
 
-body.app-body.playback-active :is(.view-list .song-card, .track-list-row):not(.active, :hover) {
+body.app-body.has-current-track :is(.view-list .song-card, .track-list-row):not(.active, :hover) {
   background: transparent;
   border-color: transparent;
 }
 
-body.app-body.playback-active :is(.song-card.active, .track-list-row.active, .nav-link.active) {
+body.app-body.has-current-track :is(.song-card.active, .track-list-row.active, .nav-link.active) {
   background: var(--bg-surface-elevated);
   border-color: var(--border-subtle);
 }
 
-body.app-body.playback-active :is(.btn-green, .sort-pill-btn.active, .ctrl-play-pause-btn, .mini-btn-play-pause, .modal-play-btn) {
+body.app-body.has-current-track :is(.btn-green, .sort-pill-btn.active, .ctrl-play-pause-btn, .mini-btn-play-pause, .modal-play-btn) {
   background: var(--bg-surface-elevated);
   border: 1px solid var(--border-medium);
   box-shadow: none;
   color: var(--text-primary);
 }
 
-body.app-body.playback-active :is(.btn-green, .sort-pill-btn.active, .ctrl-play-pause-btn, .mini-btn-play-pause, .modal-play-btn):hover {
+body.app-body.has-current-track :is(.btn-green, .sort-pill-btn.active, .ctrl-play-pause-btn, .mini-btn-play-pause, .modal-play-btn):hover {
   background: var(--bg-surface-hover);
 }
 
-body.app-body.playback-active :is(.app-drawer, .app-modal-box, .app-playlist-popover, .header-dropdown-menu, .search-suggestions-popover) {
+body.app-body.has-current-track :is(.app-drawer, .app-modal-box, .app-playlist-popover, .header-dropdown-menu, .search-suggestions-popover) {
   --bg-surface: #121014d9;
   backdrop-filter: blur(20px);
 }
