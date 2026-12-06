@@ -110,6 +110,7 @@
     }
 
     const words = [];
+    const letters = [];
     for (const part of parts) {
       if (typeof part === 'string') {
         label.append(part);
@@ -117,17 +118,28 @@
       }
       const element = document.createElement('span');
       element.className = 'player-lyric-word';
+      // Mirror the graphemes across all three layers under the same word-level mask.
+      const wordLetters = Array.from(graphemes.segment(part.text), ({ segment }) => ({
+        text: segment,
+        layers: []
+      }));
       for (const layer of ['base', 'fill', 'glow']) {
         const span = document.createElement('span');
         span.className = 'player-lyric-' + layer;
-        span.textContent = part.text;
-        if (layer !== 'base') span.setAttribute('aria-hidden', 'true');
+        for (const letter of wordLetters) {
+          const glyph = document.createElement('span');
+          glyph.className = 'player-lyric-letter';
+          glyph.textContent = letter.text;
+          letter.layers.push(glyph);
+          span.append(glyph);
+        }
         element.append(span);
       }
       label.append(element);
-      words.push({ ...part, element });
+      words.push({ ...part, element, letters: wordLetters });
+      letters.push(...wordLetters);
     }
-    return { words, done: 0, spent: 0, popping: [], masked: [] };
+    return { words, letters, done: 0, spent: 0, popping: [], masked: [] };
   }
 
   function cssSeconds(value) {
@@ -277,6 +289,13 @@
           word.width = word.element.offsetWidth;
           word.start = pointTime(word.startPoint);
           word.end = pointTime(word.endPoint);
+          const secondsPerPixel = (word.end - word.start) / (word.width || 1);
+          for (const [index, letter] of word.letters.entries()) {
+            const left = letter.layers[0].offsetLeft;
+            const right = word.letters[index + 1]?.layers[0].offsetLeft ?? word.width;
+            letter.start = word.start + left * secondsPerPixel;
+            letter.end = word.start + right * secondsPerPixel;
+          }
           position += word.width + space;
         }
       }
@@ -363,8 +382,8 @@
       if (upcomingSweep && upcomingSweep !== next && upcomingSweep !== current) {
         paintPop(upcomingSweep, 0, 0);
       }
-      if (next && (next === upcomingSweep || next.words[0].start <= time + POP_LEAD)) {
-        paintPop(next, 0, prefixLength(next.words, word => word.start <= time + POP_LEAD));
+      if (next && (next === upcomingSweep || next.letters[0].start <= time + POP_LEAD)) {
+        paintPop(next, 0, prefixLength(next.letters, letter => letter.start <= time + POP_LEAD));
         upcomingSweep = next;
       } else {
         upcomingSweep = undefined;
@@ -409,12 +428,16 @@
     }
 
     function paintPop(sweep, from, until) {
-      const popping = sweep.words.slice(from, until);
-      for (const word of sweep.popping) {
-        if (!popping.includes(word)) word.element.classList.remove('is-popping');
+      const popping = sweep.letters.slice(from, until);
+      for (const letter of sweep.popping) {
+        if (!popping.includes(letter)) {
+          for (const layer of letter.layers) layer.classList.remove('is-popping');
+        }
       }
-      for (const word of popping) {
-        if (!sweep.popping.includes(word)) word.element.classList.add('is-popping');
+      for (const letter of popping) {
+        if (!sweep.popping.includes(letter)) {
+          for (const layer of letter.layers) layer.classList.add('is-popping');
+        }
       }
       sweep.popping = popping;
     }
@@ -441,8 +464,10 @@
       movePrefix(sweep, 'done', done, 'is-done');
       movePrefix(sweep, 'spent', spent, 'is-spent');
 
-      const popUntil = prefixLength(words, entry => entry.start <= time + POP_LEAD);
-      paintPop(sweep, spent, popUntil);
+      const { letters } = sweep;
+      const popFrom = prefixLength(letters, letter => letter.end <= time);
+      const popUntil = prefixLength(letters, letter => letter.start <= time + POP_LEAD);
+      paintPop(sweep, popFrom, popUntil);
 
       // Only the current edge and the two preceding words can need a gradient update.
       const masked = words.slice(Math.max(0, started - 3), started);
@@ -532,7 +557,13 @@
           // Some enhanced LRC files omit the final end marker.
           end: segment.end ?? Math.max(segment.start, Math.min(nextTime ?? Infinity, segment.start + 0.8))
         })) ?? [{ text, start: time, end: nextTime }];
-        sweeps[index] = buildSweep(label, segments);
+        const readable = document.createElement('span');
+        readable.className = 'player-lyric-readable';
+        readable.textContent = text;
+        const visual = document.createElement('span');
+        visual.setAttribute('aria-hidden', 'true');
+        label.append(readable, visual);
+        sweeps[index] = buildSweep(visual, segments);
         scrollCues.push({ index, time });
         button.append(label);
         const translatedText = inlineTranslation || translations.get(time);

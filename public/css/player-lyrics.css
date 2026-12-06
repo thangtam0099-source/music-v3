@@ -200,14 +200,27 @@ html[data-theme="light"] .player-lyrics:not([data-state="synced"]) {
 
 .show-translation .player-lyric-translation { display: block; }
 
+.player-lyric-readable {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
 .player-lyric-word {
   position: relative;
+  display: inline-block;
+  white-space: nowrap;
+}
+
+.player-lyric-letter {
   display: inline-block;
   transform-origin: 50% 100%;
   transition: transform 250ms ease-out;
 }
 
-.player-lyric-word.is-popping {
+.player-lyric-letter.is-popping {
   transform: translateY(var(--pop-lift)) scale(var(--pop-scale));
   transition-duration: 150ms;
 }
@@ -249,7 +262,7 @@ html[data-theme="light"] .player-lyrics:not([data-state="synced"]) {
   transition: none;
 }
 
-.player-lyrics-scroll.is-syncing :is(.player-lyric-line, .player-lyric-word, .player-lyric-fill, .player-lyric-glow) {
+.player-lyrics-scroll.is-syncing :is(.player-lyric-line, .player-lyric-letter, .player-lyric-fill, .player-lyric-glow) {
   transition: none;
 }
 
@@ -404,7 +417,7 @@ html[data-theme="light"] .player-lyrics:not([data-state="synced"]) {
 @media (prefers-reduced-motion: reduce) {
   .now-playing-modal .player-lyric-line,
   .now-playing-modal .player-lyric-line:is([aria-current="true"], :active),
-  .player-lyric-word.is-popping {
+  .player-lyric-letter.is-popping {
     transform: none;
     transition: none;
   }
