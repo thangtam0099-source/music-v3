@@ -9,55 +9,145 @@
     error: 'Chưa thể tải lời bài hát.'
   };
   const REFRESH_INTERVAL = 20_000;
-  const SCROLL_RESPONSE = 21;
-  const LYRIC_ANCHOR = 0.36;
-  const LYRIC_TOP_INSET = 0.14;
   const LAST_LINE_FALLBACK_DURATION = 4;
-  const GLYPH_LIFT = 0.048;
-  const SWEEP_FEATHER = 0.16;
+  const SWEEP_TAIL = 0.1;
+  const POP_LEAD = 0.05;
+  const CLOCK_TOLERANCE = 0.05;
   const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 
-  function buildSweep(label, segments) {
-    const unlit = document.createElement('span');
-    unlit.className = 'player-lyric-unlit';
-    const sweep = document.createElement('span');
-    sweep.className = 'player-lyric-sweep';
-    sweep.setAttribute('aria-hidden', 'true');
-    label.append(unlit, sweep);
-
-    return segments.map(({ text, start, end }) => {
-      const characters = Array.from(graphemes.segment(text.trim()), ({ segment }) => segment);
-      const leading = text.slice(0, text.length - text.trimStart().length);
-      const trailing = text.trimStart().slice(text.trim().length);
-      unlit.append(leading);
-      sweep.append(leading);
-      const glyphs = [];
-      let gap = 0;
-      for (const character of characters) {
-        if (!character.trim()) {
-          unlit.append(character);
-          sweep.append(character);
-          gap++;
-          continue;
-        }
-        const lit = document.createElement('span');
-        lit.className = 'player-lyric-glyph';
-        lit.textContent = character;
-        const base = lit.cloneNode(true);
-        unlit.append(base);
-        sweep.append(lit);
-        glyphs.push({ base, lit, gap, front: -SWEEP_FEATHER, lift: 0, glow: 0 });
-        gap = 0;
-      }
-      unlit.append(trailing);
-      sweep.append(trailing);
-      return { start, end, glyphs };
-    });
+  function characterCount(text) {
+    return Array.from(graphemes.segment(text)).length;
   }
 
-  function smoothStep(start, end, time) {
-    const fraction = Math.max(0, Math.min(1, (time - start) / (end - start)));
-    return fraction * fraction * (3 - 2 * fraction);
+  function clampProgress(value) {
+    return Math.max(0, Math.min(1, value));
+  }
+
+  function readTimedLyrics(data) {
+    let source = data.lines ?? data.synced;
+    if (typeof source === 'string') {
+      if (!/^\s*(?:\{|\[\s*\{)/.test(source)) {
+        return window.TamLyricsFormat.parseLrc(source).lines || [];
+      }
+      try {
+        source = JSON.parse(source);
+      } catch {
+        return [];
+      }
+    }
+
+    const cues = Array.isArray(source) ? source : source?.lines;
+    if (!Array.isArray(cues)) return [];
+    const byTime = new Map();
+    for (const cue of cues) {
+      if (!Number.isFinite(cue?.time) || cue.time < 0) continue;
+      const words = [];
+      let previousEnd = cue.time;
+      for (const word of Array.isArray(cue.words) ? cue.words : []) {
+        const text = typeof word?.text === 'string' ? word.text.trim() : '';
+        if (!text || !Number.isFinite(word.start) || !Number.isFinite(word.end) ||
+            word.start < previousEnd || word.end < word.start) {
+          words.length = 0;
+          break;
+        }
+        if (words.length) words.at(-1).text += ' ';
+        words.push({ text, start: word.start, end: word.end });
+        previousEnd = word.end;
+      }
+      const text = words.length ? words.map(word => word.text).join('') : cue.text;
+      if (typeof text !== 'string') continue;
+      byTime.set(cue.time, {
+        time: cue.time,
+        text: text.trim(),
+        words: words.length ? words : undefined,
+        translation: typeof cue.translation === 'string' ? cue.translation.trim() : ''
+      });
+    }
+    return [...byTime.values()].sort((a, b) => a.time - b.time);
+  }
+
+  // Return the length of the prefix whose timings or positions have already passed.
+  function prefixLength(items, passed) {
+    let low = 0;
+    let high = items.length;
+    while (low < high) {
+      const middle = (low + high) >>> 1;
+      if (passed(items[middle])) low = middle + 1;
+      else high = middle;
+    }
+    return low;
+  }
+
+  function buildSweep(label, segments) {
+    const parts = [];
+    for (const segment of segments) {
+      const matches = [...segment.text.matchAll(/\S+|\s+/gu)];
+      const length = characterCount(segment.text);
+      let consumed = 0;
+      for (const [index, [text]] of matches.entries()) {
+        const from = index === 1 && !matches[0][0].trim() ? 0 : consumed / length;
+        consumed += characterCount(text);
+        if (!text.trim()) {
+          parts.push(text);
+          continue;
+        }
+        // Give each word its following space when dividing a cue or a timed group.
+        const next = matches[index + 1]?.[0];
+        const until = (consumed + (next && !next.trim() ? characterCount(next) : 0)) / length;
+        const previous = parts.at(-1);
+        if (previous && typeof previous !== 'string') {
+          // Enhanced LRC can put a marker inside a word. Keep the glyph run together.
+          previous.text += text;
+          previous.endPoint = { segment, fraction: until };
+        } else {
+          parts.push({
+            text,
+            startPoint: { segment, fraction: from },
+            endPoint: { segment, fraction: until }
+          });
+        }
+      }
+    }
+
+    const words = [];
+    for (const part of parts) {
+      if (typeof part === 'string') {
+        label.append(part);
+        continue;
+      }
+      const element = document.createElement('span');
+      element.className = 'player-lyric-word';
+      for (const layer of ['base', 'fill', 'glow']) {
+        const span = document.createElement('span');
+        span.className = 'player-lyric-' + layer;
+        span.textContent = part.text;
+        if (layer !== 'base') span.setAttribute('aria-hidden', 'true');
+        element.append(span);
+      }
+      label.append(element);
+      words.push({ ...part, element });
+    }
+    return { words, done: 0, spent: 0, popping: [], masked: [] };
+  }
+
+  function cssSeconds(value) {
+    return parseFloat(value) / (value.endsWith('ms') ? 1000 : 1);
+  }
+
+  function scrollEasing(value) {
+    const [x1, y1, x2, y2] = value.match(/-?(?:\d*\.)?\d+/g).map(Number);
+    const bezier = (p, a, b) => 3 * (1 - p) ** 2 * p * a + 3 * (1 - p) * p ** 2 * b + p ** 3;
+    return progress => {
+      // CSS cubic-bezier uses x as time. Solve for the curve parameter before reading y.
+      let low = 0;
+      let high = 1;
+      for (let step = 0; step < 16; step++) {
+        const middle = (low + high) / 2;
+        if (bezier(middle, x1, x2) < progress) low = middle;
+        else high = middle;
+      }
+      return bezier((low + high) / 2, y1, y2);
+    };
   }
 
   window.createPlayerLyrics = function (modal, audio, seek) {
@@ -83,26 +173,31 @@
     let mode = 'closed';
     let lines = [];
     let lineButtons = [];
-    let glyphSegments = [];
+    let sweeps = [];
+    let scrollCues = [];
+    let scrollDuration;
+    let scrollLead;
+    let easeScroll;
+    let edge;
+    let pad;
+    let lyricOffset = 0;
+    let recedingIndex = -1;
+    let upcomingSweep;
+    let clockTime = NaN;
+    let clockAnchor = 0;
+    let buffering = false;
+    let frozenTransitions = [];
     let playbackFrame = 0;
-    let showTranslation = false;
+    let showTranslation = true;
     let activeIndex = -1;
-    let sweepMeasured = false;
     let browsing = false;
-    let scrollFrame = 0;
-    let scrollTarget = 0;
+    let scrollIndex = -1;
     let scrollPosition = 0;
-    let scrollVelocity = 0;
-    let scrollTime = 0;
+    let scrollMove;
+    let afterJump = false;
     let incoming;
     let outgoing;
     let lastRequest = 0;
-
-    function stopScroll() {
-      cancelAnimationFrame(scrollFrame);
-      scrollFrame = 0;
-      scrollVelocity = 0;
-    }
 
     function stopTracking() {
       cancelAnimationFrame(playbackFrame);
@@ -110,10 +205,20 @@
     }
 
     function setBrowsing(value) {
+      if (value === browsing) return;
+      const position = value ? scrollPosition : scroll.scrollTop;
       browsing = value;
       scroll.classList.toggle('is-browsing', value);
       follow.hidden = !value;
-      if (value) stopScroll();
+      scrollMove = undefined;
+      if (value) {
+        content.style.removeProperty('transform');
+        scroll.scrollTop = position;
+      } else {
+        scrollIndex = -1;
+        scrollPosition = -1;
+        placeScroll(position);
+      }
     }
 
     function resetContent() {
@@ -121,159 +226,261 @@
       incoming = undefined;
       outgoing?.cancel();
       outgoing = undefined;
-      stopScroll();
       setBrowsing(false);
+      scrollMove = undefined;
+      scrollIndex = -1;
+      scrollPosition = 0;
+      content.style.removeProperty('transform');
       content.inert = false;
       content.replaceChildren();
       translationToggle.hidden = true;
       lines = [];
       lineButtons = [];
-      glyphSegments = [];
+      sweeps = [];
+      scrollCues = [];
+      frozenTransitions = [];
       stopTracking();
+      clockTime = NaN;
       activeIndex = -1;
+      recedingIndex = -1;
+      upcomingSweep = undefined;
       scroll.scrollTop = 0;
       panel.dataset.state = 'status';
       retry.hidden = true;
     }
 
-    function centerLine(instant = false) {
-      if (panel.hidden || browsing || outgoing) return;
-      // Empty cues pause the highlight. Keep the viewport in place until the next lyric.
-      const current = activeIndex < 0 ? content.firstElementChild : lineButtons[activeIndex];
-      if (!current) return;
-      const height = scroll.clientHeight;
-      // Keep the first row visible even when a cue wraps or includes a translation.
-      const anchor = Math.min(current.offsetHeight / 2, height * (LYRIC_ANCHOR - LYRIC_TOP_INSET));
-      const target = Math.max(0, Math.min(scroll.scrollHeight - scroll.clientHeight,
-        current.offsetTop + anchor - height * LYRIC_ANCHOR));
-      if (instant || motion.matches || document.hidden) {
-        stopScroll();
-        scroll.scrollTop = target;
+    function measureLyrics() {
+      if (panel.hidden || outgoing || !scrollCues.length) return;
+      const styles = getComputedStyle(panel);
+      const anchor = parseFloat(styles.getPropertyValue('--anchor-y'));
+      edge = parseFloat(styles.getPropertyValue('--edge'));
+      pad = parseFloat(styles.getPropertyValue('--pad'));
+      scrollDuration = cssSeconds(styles.getPropertyValue('--scroll-dur').trim());
+      scrollLead = cssSeconds(styles.getPropertyValue('--scroll-lead').trim());
+      easeScroll = scrollEasing(styles.getPropertyValue('--scroll-ease'));
+      content.style.setProperty('--anchor-top', `${anchor}cqh`);
+      content.style.setProperty('--anchor-bottom', `${100 - anchor}cqh`);
+
+      const probe = document.createElement('span');
+      probe.style.cssText = 'position:absolute;visibility:hidden;white-space:pre;font-weight:700';
+      probe.textContent = ' ';
+      content.append(probe);
+      const space = probe.getBoundingClientRect().width;
+      probe.remove();
+
+      const anchorPx = scroll.clientHeight * anchor / 100;
+      for (const cue of scrollCues) {
+        cue.y = Math.max(0, lineButtons[cue.index].offsetTop - anchorPx);
+        let position = 0;
+        for (const word of sweeps[cue.index].words) {
+          word.left = position;
+          word.width = word.element.offsetWidth;
+          word.start = pointTime(word.startPoint);
+          word.end = pointTime(word.endPoint);
+          position += word.width + space;
+        }
+      }
+      syncLine(true);
+    }
+
+    function pointTime({ segment, fraction }) {
+      const end = segment.end ?? (Number.isFinite(audio.duration)
+        ? Math.max(segment.start, audio.duration)
+        : segment.start + LAST_LINE_FALLBACK_DURATION);
+      return segment.start + fraction * (end - segment.start);
+    }
+
+    function placeScroll(position) {
+      if (position === scrollPosition) return;
+      scrollPosition = position;
+      content.style.transform = `translate3d(0, ${-position}px, 0)`;
+    }
+
+    function paintScroll(time, jump) {
+      if (browsing) return;
+      const lead = jump ? 0 : scrollLead;
+      const target = Math.max(0, prefixLength(scrollCues, cue => cue.time <= time + lead) - 1);
+      const cue = scrollCues[target];
+      if (jump) {
+        scrollIndex = target;
+        scrollMove = undefined;
+        afterJump = true;
+        placeScroll(cue.y);
         return;
       }
-      scrollTarget = target;
-      if (scrollFrame || Math.abs(target - scroll.scrollTop) < 1) return;
-      scrollPosition = scroll.scrollTop;
-      scrollTime = performance.now();
-      scrollFrame = requestAnimationFrame(moveScroll);
+
+      if (target !== scrollIndex) {
+        // A close cue can interrupt a move. Start it from the current transform.
+        const start = afterJump ? time : cue.time - scrollLead;
+        scrollIndex = target;
+        scrollMove = { start, from: scrollPosition, to: cue.y };
+      }
+      afterJump = false;
+      if (!scrollMove) return;
+      const progress = clampProgress((time - scrollMove.start) / scrollDuration);
+      const eased = motion.matches || progress === 0 || progress === 1 ? progress : easeScroll(progress);
+      placeScroll(scrollMove.from + (scrollMove.to - scrollMove.from) * eased);
+      if (progress === 1) scrollMove = undefined;
     }
 
-    function moveScroll(now) {
-      const seconds = Math.max(0, now - scrollTime) / 1000;
-      const distance = scrollPosition - scrollTarget;
-      const momentum = scrollVelocity + SCROLL_RESPONSE * distance;
-      const decay = Math.exp(-SCROLL_RESPONSE * seconds);
-      // A critically damped spring keeps its velocity when the next cue changes the target.
-      scrollPosition = scrollTarget + (distance + momentum * seconds) * decay;
-      scrollVelocity = (scrollVelocity - SCROLL_RESPONSE * momentum * seconds) * decay;
-      scrollTime = now;
-      if (Math.abs(scrollPosition - scrollTarget) < 0.5 && Math.abs(scrollVelocity) < 8) {
-        scroll.scrollTop = scrollTarget;
-        stopScroll();
-        return;
+    function readClock(now, reset) {
+      const actual = audio.currentTime;
+      const moving = !audio.paused && !audio.ended && !audio.seeking && !buffering;
+      let time = actual;
+      if (moving && !reset && actual === clockTime) {
+        time += (now - clockAnchor) / 1000 * audio.playbackRate;
       }
-      scroll.scrollTop = scrollPosition;
-      scrollFrame = requestAnimationFrame(moveScroll);
+      if (reset || actual !== clockTime || Math.abs(time - actual) > CLOCK_TOLERANCE) {
+        clockTime = actual;
+        clockAnchor = now;
+        time = actual;
+      }
+      return time + lyricOffset;
     }
 
-    function updateProximity(previous) {
-      // The default style covers distant lines, so only the old and new neighbors need updates.
-      const affected = new Set();
-      for (const center of [previous, activeIndex]) {
-        for (let index = Math.max(0, center - 2); index <= center + 2; index++) affected.add(index);
-      }
-      for (const index of affected) {
-        const distance = Math.abs(activeIndex - index);
-        const button = lineButtons[index];
-        if (!button) continue;
-        if (distance < 3) button.dataset.distance = distance;
-        else delete button.dataset.distance;
-      }
-    }
-
-    function syncLine(instant = false) {
-      if (panel.hidden || outgoing || !lines.length || audio.readyState < 1) return;
-      const time = audio.currentTime;
+    function syncLine(jump = false, now = performance.now()) {
+      if (panel.hidden || outgoing || !scrollCues.length || audio.readyState < 1) return;
+      const time = readClock(now, jump);
       const index = window.TamLyricsFormat.activeLineAt(lines, time);
-      if (index !== activeIndex) {
-        const previous = activeIndex;
-        lineButtons[previous]?.removeAttribute('aria-current');
-        activeIndex = index;
-        sweepMeasured = false;
-        lineButtons[index]?.setAttribute('aria-current', 'true');
-        updateProximity(previous);
-        centerLine(instant);
+      if (jump) {
+        resumeTransitions();
+        scroll.classList.add('is-syncing');
       }
-      if (!motion.matches) paintSweep(time);
-      if (audio.paused || audio.ended || document.hidden) {
+
+      if (index !== activeIndex || jump) {
+        lineButtons[recedingIndex]?.classList.remove('is-receding');
+        const previous = lineButtons[activeIndex];
+        previous?.removeAttribute('aria-current');
+        previous?.classList.toggle('is-receding', !jump && Boolean(previous));
+        recedingIndex = jump ? -1 : activeIndex;
+        activeIndex = index;
+        lineButtons[index]?.setAttribute('aria-current', 'true');
+      }
+
+      const current = sweeps[activeIndex];
+      const nextCue = scrollCues[prefixLength(scrollCues, cue => cue.time <= time)];
+      const next = sweeps[nextCue?.index];
+      if (upcomingSweep && upcomingSweep !== next && upcomingSweep !== current) {
+        paintPop(upcomingSweep, 0, 0);
+      }
+      if (next && (next === upcomingSweep || next.words[0].start <= time + POP_LEAD)) {
+        paintPop(next, 0, prefixLength(next.words, word => word.start <= time + POP_LEAD));
+        upcomingSweep = next;
+      } else {
+        upcomingSweep = undefined;
+      }
+
+      const endTime = current?.words.at(-1).end;
+      const sweepTime = audio.ended && time >= endTime ? Math.max(time, endTime + SWEEP_TAIL) : time;
+      const writes = paintSweep(current, sweepTime, 3);
+      const receding = sweeps[recedingIndex];
+      if (receding) {
+        const end = receding.words.at(-1).end;
+        // Allow the final feather to clear an ordinary LRC cue after the next cue starts.
+        if (end > (lines[index]?.time ?? time) || time >= end + SWEEP_TAIL) {
+          paintSweep(receding, end + SWEEP_TAIL, 0);
+          lineButtons[recedingIndex].classList.remove('is-receding');
+          recedingIndex = -1;
+        } else {
+          paintSweep(receding, time, writes);
+        }
+      }
+
+      paintScroll(time, jump);
+      if (jump) {
+        // Commit seek/resize state before allowing transitions again.
+        content.getBoundingClientRect();
+        scroll.classList.remove('is-syncing');
+      }
+
+      if (audio.paused || audio.ended || document.hidden || buffering || audio.seeking) {
         stopTracking();
       } else if (!playbackFrame) {
         playbackFrame = requestAnimationFrame(trackPlayback);
       }
     }
 
-    function paintSweep(time) {
-      const segments = glyphSegments[activeIndex];
-      if (!segments) return;
-      if (!sweepMeasured) {
-        const fontSize = parseFloat(getComputedStyle(lineButtons[activeIndex]).fontSize);
-        for (const segment of segments) {
-          let width = 0;
-          for (const glyph of segment.glyphs) {
-            width += glyph.gap * 0.24;
-            glyph.left = width;
-            glyph.width = Math.max(0.05, glyph.base.getBoundingClientRect().width / fontSize);
-            width += glyph.width;
-          }
-          segment.width = width;
-        }
-        sweepMeasured = true;
+    function movePrefix(sweep, key, count, className) {
+      const previous = sweep[key];
+      for (let i = Math.min(previous, count); i < Math.max(previous, count); i++) {
+        sweep.words[i].element.classList.toggle(className, i < count);
       }
-
-      for (const segment of segments) {
-        const end = segment.end ?? (Number.isFinite(audio.duration)
-          ? audio.duration
-          : segment.start + LAST_LINE_FALLBACK_DURATION);
-        const elapsed = time - segment.start;
-        const duration = Math.max(0, end - segment.start);
-        const progress = elapsed < 0 ? 0 : duration === 0 ? 1 : Math.min(1, elapsed / duration);
-        const travel = segment.width + 2 * SWEEP_FEATHER;
-        const position = progress * travel - SWEEP_FEATHER;
-        for (const glyph of segment.glyphs) {
-          // Use one feather width across neighboring glyphs, even as the front crosses an edge.
-          const front = Math.max(-SWEEP_FEATHER, Math.min(glyph.width + SWEEP_FEATHER, position - glyph.left));
-          if (glyph.front !== front) {
-            glyph.front = front;
-            glyph.lit.style.setProperty('--glyph-front', `${front}em`);
-          }
-          const sinceEntry = elapsed - duration * (glyph.left + SWEEP_FEATHER) / travel;
-          paintGlyphMotion(glyph, sinceEntry, duration * glyph.width / travel);
-        }
-      }
+      sweep[key] = count;
     }
 
-    function paintGlyphMotion(glyph, elapsed, sweepTime) {
-      // The rise starts before the bright edge reaches the letter, then settles more slowly.
-      const rise = smoothStep(-0.085, 0.19, elapsed);
-      const settle = 1 - smoothStep(0.19, 0.65, elapsed);
-      const lift = GLYPH_LIFT * rise * settle;
-      if (glyph.lift !== lift) {
-        glyph.lift = lift;
-        glyph.base.style.setProperty('--glyph-top', `${-lift}em`);
-        glyph.lit.style.setProperty('--glyph-top', `${-lift}em`);
+    function paintPop(sweep, from, until) {
+      const popping = sweep.words.slice(from, until);
+      for (const word of sweep.popping) {
+        if (!popping.includes(word)) word.element.classList.remove('is-popping');
       }
-      const glow = 100 * smoothStep(-0.035, 0.075, elapsed) *
-        (1 - smoothStep(sweepTime * 0.55, sweepTime + 0.24, elapsed));
-      if (glyph.glow !== glow) {
-        glyph.glow = glow;
-        glyph.lit.style.setProperty('--glyph-halo', `${glow}%`);
-        glyph.lit.toggleAttribute('data-glowing', glow > 0);
+      for (const word of popping) {
+        if (!sweep.popping.includes(word)) word.element.classList.add('is-popping');
       }
+      sweep.popping = popping;
     }
 
-    function trackPlayback() {
+    function paintSweep(sweep, time, remaining) {
+      if (!sweep) return remaining;
+      const { words } = sweep;
+      const started = prefixLength(words, word => word.start <= time);
+      const spent = prefixLength(words, word => word.end <= time);
+      const word = words[started - 1];
+      let position = 0;
+      if (word) {
+        const progress = clampProgress((time - word.start) / (word.end - word.start || 1));
+        position = word.left + word.width * (time >= word.end ? 1 : progress);
+        if (time >= word.end) {
+          const next = words[started];
+          const gap = next ? next.left - position : edge;
+          const duration = next ? next.start - word.end : SWEEP_TAIL;
+          position += gap * clampProgress((time - word.end) / (duration || SWEEP_TAIL));
+        }
+      }
+
+      const done = prefixLength(words, entry => entry.left + entry.width + edge - 0.001 <= position);
+      movePrefix(sweep, 'done', done, 'is-done');
+      movePrefix(sweep, 'spent', spent, 'is-spent');
+
+      const popUntil = prefixLength(words, entry => entry.start <= time + POP_LEAD);
+      paintPop(sweep, spent, popUntil);
+
+      // Only the current edge and the two preceding words can need a gradient update.
+      const masked = words.slice(Math.max(0, started - 3), started);
+      for (const entry of sweep.masked) {
+        if (!masked.includes(entry)) entry.element.classList.remove('is-masking');
+      }
+      for (let i = masked.length - 1; i >= 0; i--) {
+        const entry = masked[i];
+        if (!sweep.masked.includes(entry)) entry.element.classList.add('is-masking');
+        const front = Math.max(0, Math.min(entry.width + edge + pad, position - entry.left));
+        if (entry.front === front || !remaining) continue;
+        entry.element.style.setProperty('--e', `${front}px`);
+        entry.front = front;
+        remaining--;
+      }
+      sweep.masked = masked;
+      return remaining;
+    }
+
+    function trackPlayback(now) {
       playbackFrame = 0;
-      syncLine(audio.seeking);
+      syncLine(false, now);
+      if (!document.hidden && Date.now() - lastRequest >= REFRESH_INTERVAL) {
+        fetchLyrics(Boolean(payload));
+      }
+    }
+
+    function freezeTransitions() {
+      frozenTransitions = content.getAnimations({ subtree: true })
+        .filter(animation => animation.constructor.name === 'CSSTransition');
+      for (const animation of frozenTransitions) animation.pause();
+    }
+
+    function resumeTransitions() {
+      for (const animation of frozenTransitions) {
+        if (animation.playState === 'paused') animation.play();
+      }
+      frozenTransitions = [];
     }
 
     function applyTranslation() {
@@ -308,10 +515,10 @@
       panel.dataset.state = 'synced';
       const parsedTranslation = window.TamLyricsFormat.parseTranslation(data.translation || '', lines);
       const translations = new Map((parsedTranslation.lines || []).filter(line => line.text).map(line => [line.time, line.text]));
-      translationToggle.hidden = translations.size === 0;
+      translationToggle.hidden = translations.size === 0 && !lines.some(line => line.translation);
       applyTranslation();
       const fragment = document.createDocumentFragment();
-      lineButtons = lines.map(({ time, text, words }, index) => {
+      lineButtons = lines.map(({ time, text, words, translation: inlineTranslation }, index) => {
         if (!text) return null; // An empty timed line marks a pause in the lyrics.
         const button = document.createElement('button');
         button.type = 'button';
@@ -319,32 +526,32 @@
         const label = document.createElement('span');
         label.className = 'player-lyric-text';
         const nextTime = lines[index + 1]?.time;
-        // Without word timing, sweep across the whole cue until the next timestamp.
+        // Ordinary LRC apportions the cue by grapheme count, including spaces.
         const segments = words?.map(segment => ({
           ...segment,
           // Some enhanced LRC files omit the final end marker.
-          end: segment.end ?? Math.min(nextTime ?? Infinity, segment.start + 0.8)
+          end: segment.end ?? Math.max(segment.start, Math.min(nextTime ?? Infinity, segment.start + 0.8))
         })) ?? [{ text, start: time, end: nextTime }];
-        glyphSegments[index] = buildSweep(label, segments);
+        sweeps[index] = buildSweep(label, segments);
+        scrollCues.push({ index, time });
         button.append(label);
-        if (translations.has(time)) {
+        const translatedText = inlineTranslation || translations.get(time);
+        if (translatedText) {
           const translation = document.createElement('span');
           translation.className = 'player-lyric-translation';
-          translation.textContent = translations.get(time);
+          translation.textContent = translatedText;
           button.append(translation);
         }
         button.addEventListener('click', () => {
           setBrowsing(false);
-          seek(time);
-          syncLine();
-          if (!scrollFrame) centerLine();
+          seek(Math.max(0, time - lyricOffset));
+          syncLine(true);
         });
         fragment.append(button);
         return button;
       });
       content.append(fragment);
-      updateProximity(activeIndex);
-      syncLine(true);
+      measureLyrics();
       fadeIn();
     }
 
@@ -358,7 +565,7 @@
 
     function showLyrics(data) {
       const syncedLines = data.status === 'ready'
-        ? window.TamLyricsFormat.parseLrc(data.synced || '').lines || []
+        ? readTimedLyrics(data)
         : [];
       const hasLyrics = data.status === 'ready' && (syncedLines.length > 0 || Boolean(data.plain?.trim()));
       const open = hasLyrics || mode === 'manual';
@@ -421,7 +628,7 @@
       }
       const opacity = getComputedStyle(content).opacity;
       incoming?.cancel();
-      stopScroll();
+      scrollMove = undefined;
       stopTracking();
       if (content.contains(document.activeElement) || document.activeElement === follow) {
         heading.focus({ preventScroll: true });
@@ -483,13 +690,13 @@
     translationToggle.addEventListener('click', () => {
       showTranslation = !showTranslation;
       applyTranslation();
-      centerLine(true);
+      measureLyrics();
     });
     retry.addEventListener('click', () => fetchLyrics());
     follow.addEventListener('click', () => {
       scroll.focus({ preventScroll: true });
       setBrowsing(false);
-      centerLine();
+      syncLine(true);
     });
     function browseLines() {
       if (!browsing && !outgoing && lines.length) setBrowsing(true);
@@ -503,35 +710,48 @@
     scroll.addEventListener('focusin', event => {
       if (event.target.matches('.player-lyric-line:focus-visible')) browseLines();
     });
-    const layout = new ResizeObserver(() => {
-      sweepMeasured = false;
-      centerLine(true);
-      if (!motion.matches && activeIndex >= 0) paintSweep(audio.currentTime);
-    });
+    const layout = new ResizeObserver(() => measureLyrics());
     layout.observe(scroll);
     layout.observe(content);
+    document.fonts.ready.then(measureLyrics);
+    document.fonts.addEventListener('loadingdone', measureLyrics);
+
     motion.addEventListener('change', () => {
       if (motion.matches) {
         incoming?.cancel();
         outgoing?.finish();
-        centerLine(true);
       }
-      syncLine();
-    });
-    document.addEventListener('visibilitychange', () => {
       syncLine(true);
-      centerLine(true);
     });
-    for (const event of ['timeupdate', 'playing', 'pause', 'ended', 'seeking', 'seeked', 'loadedmetadata', 'durationchange']) {
+    document.addEventListener('visibilitychange', () => syncLine(true));
+    for (const event of ['seeking', 'seeked', 'loadedmetadata', 'durationchange', 'ratechange']) {
       audio.addEventListener(event, () => {
-        if (panel.hidden) return;
-        syncLine(event === 'seeking' || event === 'loadedmetadata');
-        // Revalidate open lyrics during playback without a separate polling loop.
-        if (event === 'timeupdate' && !audio.paused && !document.hidden && Date.now() - lastRequest >= REFRESH_INTERVAL) {
-          fetchLyrics(Boolean(payload));
+        if (event === 'durationchange' || event === 'loadedmetadata') measureLyrics();
+        else if (event === 'ratechange') {
+          clockTime = NaN;
+          syncLine();
+        } else {
+          if (event === 'seeking') setBrowsing(false);
+          syncLine(true);
         }
       });
     }
+    audio.addEventListener('waiting', () => {
+      buffering = true;
+      syncLine();
+      freezeTransitions();
+    });
+    audio.addEventListener('playing', () => {
+      buffering = false;
+      clockTime = NaN;
+      resumeTransitions();
+      syncLine();
+    });
+    audio.addEventListener('pause', () => {
+      syncLine();
+      freezeTransitions();
+    });
+    audio.addEventListener('ended', () => syncLine());
     window.addEventListener('focus', () => {
       if (mode !== 'closed') fetchLyrics(Boolean(payload));
     });
@@ -555,6 +775,7 @@
         const nextId = Number(id);
         if (nextId === songId) return;
         songId = nextId;
+        buffering = false;
         clearRequest();
         if (mode === 'closed') {
           fetchLyrics();
@@ -563,6 +784,11 @@
         mode = 'auto';
         if (!panel.hidden) fadePreviousTrack();
         showTrack();
+      },
+      setOffset(seconds) {
+        if (!Number.isFinite(seconds)) return;
+        lyricOffset = seconds;
+        syncLine(true);
       },
       close
     };
