@@ -152,6 +152,7 @@ html[data-theme="light"] .player-lyrics:not([data-state="synced"]) {
 }
 
 .now-playing-modal .player-lyric-line {
+  position: relative;
   display: block;
   width: 100%;
   padding: 0;
@@ -178,6 +179,23 @@ html[data-theme="light"] .player-lyrics:not([data-state="synced"]) {
 .now-playing-modal .player-lyric-line[aria-current="true"]:active { transform: scale(1); }
 
 .now-playing-modal .player-lyric-line:hover { background: transparent; }
+
+.player-lyric-note {
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block-end: calc(100% + min(.35em, 3cqh));
+  block-size: min(.85em, 11cqh);
+  aspect-ratio: 3 / 4;
+  overflow: visible;
+  fill: var(--dim);
+  pointer-events: none;
+  filter: drop-shadow(0 0 .18em rgb(255 255 255 / var(--interlude-progress, 0)));
+}
+
+.player-lyric-note-fill {
+  fill: #fff;
+  clip-path: inset(calc((1 - var(--interlude-progress, 0)) * 100%) 0 0);
+}
 
 .player-lyric-text,
 .player-lyric-translation {
@@ -270,6 +288,8 @@ html[data-theme="light"] .player-lyrics:not([data-state="synced"]) {
   .player-lyric-text, .player-lyric-translation { color: GrayText; }
   [aria-current="true"] .player-lyric-text, .player-lyric-fill { color: ButtonText; }
   .player-lyric-glow { display: none; }
+  .player-lyric-note { fill: GrayText; filter: none; }
+  .player-lyric-note-fill { fill: ButtonText; }
 }
 
 .now-playing-modal .player-lyrics :is(button, [tabindex]):focus-visible {
@@ -423,6 +443,8 @@ html[data-theme="light"] .player-lyrics:not([data-state="synced"]) {
   }
 
   .player-lyric-glow { display: none; }
+  .player-lyric-note { filter: none; }
+  .player-lyric-note-fill { clip-path: none; opacity: var(--interlude-progress, 0); }
   .player-lyric-fill { transition: none; }
   .player-lyrics[data-loading] .player-lyrics-state::before { animation: none; }
 }

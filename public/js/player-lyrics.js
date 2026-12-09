@@ -9,7 +9,8 @@
     error: 'Chưa thể tải lời bài hát.'
   };
   const REFRESH_INTERVAL = 20_000;
-  const LAST_LINE_FALLBACK_DURATION = 4;
+  const LINE_FALLBACK_DURATION = 4;
+  const MIN_INTERLUDE_DURATION = 5;
   const SWEEP_TAIL = 0.1;
   const POP_LEAD = 0.05;
   const CLOCK_TOLERANCE = 0.05;
@@ -21,6 +22,20 @@
 
   function clampProgress(value) {
     return Math.max(0, Math.min(1, value));
+  }
+
+  function createInterludeNote() {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.classList.add('player-lyric-note');
+    svg.setAttribute('viewBox', '0 0 18 24');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('hidden', '');
+    const base = document.createElementNS(svg.namespaceURI, 'path');
+    base.setAttribute('d', 'M7 14.4V3.5l9-2v4.2L10 7v11c0 2.4-2.1 4-4.7 4C2.9 22 1 20.6 1 18.6c0-2.3 2.5-4.2 5.2-4.2H7Z');
+    const fill = base.cloneNode();
+    fill.classList.add('player-lyric-note-fill');
+    svg.append(base, fill);
+    return svg;
   }
 
   function readTimedLyrics(data) {
@@ -202,6 +217,7 @@
     let playbackFrame = 0;
     let showTranslation = true;
     let activeIndex = -1;
+    let activeNote;
     let browsing = false;
     let scrollIndex = -1;
     let scrollPosition = 0;
@@ -254,6 +270,7 @@
       stopTracking();
       clockTime = NaN;
       activeIndex = -1;
+      activeNote = undefined;
       recedingIndex = -1;
       upcomingSweep = undefined;
       scroll.scrollTop = 0;
@@ -305,7 +322,7 @@
     function pointTime({ segment, fraction }) {
       const end = segment.end ?? (Number.isFinite(audio.duration)
         ? Math.max(segment.start, audio.duration)
-        : segment.start + LAST_LINE_FALLBACK_DURATION);
+        : segment.start + LINE_FALLBACK_DURATION);
       return segment.start + fraction * (end - segment.start);
     }
 
@@ -315,10 +332,10 @@
       content.style.transform = `translate3d(0, ${-position}px, 0)`;
     }
 
-    function paintScroll(time, jump) {
+    function paintScroll(time, jump, interludeIndex, interludeStart) {
       if (browsing) return;
       const lead = jump ? 0 : scrollLead;
-      const target = Math.max(0, prefixLength(scrollCues, cue => cue.time <= time + lead) - 1);
+      const target = interludeIndex ?? Math.max(0, prefixLength(scrollCues, cue => cue.time <= time + lead) - 1);
       const cue = scrollCues[target];
       if (jump) {
         scrollIndex = target;
@@ -330,7 +347,7 @@
 
       if (target !== scrollIndex) {
         // A close cue can interrupt a move. Start it from the current transform.
-        const start = afterJump ? time : cue.time - scrollLead;
+        const start = afterJump ? time : interludeStart ?? cue.time - scrollLead;
         scrollIndex = target;
         scrollMove = { start, from: scrollPosition, to: cue.y };
       }
@@ -360,7 +377,23 @@
     function syncLine(jump = false, now = performance.now()) {
       if (panel.hidden || outgoing || !scrollCues.length || audio.readyState < 1) return;
       const time = readClock(now, jump);
-      const index = window.TamLyricsFormat.activeLineAt(lines, time);
+      const nextCueIndex = prefixLength(scrollCues, cue => cue.time <= time);
+      const nextCue = scrollCues[nextCueIndex];
+      // The intro starts at the beginning of the audio, even when lyrics use an offset.
+      const interludeStart = nextCueIndex === 0 ? lyricOffset : nextCue?.interludeStart;
+      const showNote = nextCue?.note && !audio.ended && time >= interludeStart &&
+        nextCue.time >= interludeStart + MIN_INTERLUDE_DURATION;
+      const note = showNote ? nextCue.note : undefined;
+      if (note !== activeNote) {
+        activeNote?.setAttribute('hidden', '');
+        note?.removeAttribute('hidden');
+        activeNote = note;
+      }
+      if (note) {
+        const progress = (time - interludeStart) / (nextCue.time - interludeStart);
+        note.style.setProperty('--interlude-progress', progress.toFixed(4));
+      }
+      const index = showNote ? -1 : window.TamLyricsFormat.activeLineAt(lines, time);
       if (jump) {
         resumeTransitions();
         scroll.classList.add('is-syncing');
@@ -377,7 +410,6 @@
       }
 
       const current = sweeps[activeIndex];
-      const nextCue = scrollCues[prefixLength(scrollCues, cue => cue.time <= time)];
       const next = sweeps[nextCue?.index];
       if (upcomingSweep && upcomingSweep !== next && upcomingSweep !== current) {
         paintPop(upcomingSweep, 0, 0);
@@ -405,7 +437,7 @@
         }
       }
 
-      paintScroll(time, jump);
+      paintScroll(time, jump, showNote ? nextCueIndex : undefined, showNote ? interludeStart : undefined);
       if (jump) {
         // Commit seek/resize state before allowing transitions again.
         content.getBoundingClientRect();
@@ -550,13 +582,18 @@
         button.className = 'player-lyric-line';
         const label = document.createElement('span');
         label.className = 'player-lyric-text';
-        const nextTime = lines[index + 1]?.time;
+        const nextLine = lines[index + 1];
+        const nextTime = nextLine?.time;
+        // Plain LRC gives line starts only. Estimate its end when there is room for a break.
+        // An explicit empty cue already gives the end, so keep that timestamp.
+        const estimatedEnd = time + LINE_FALLBACK_DURATION;
+        const lineEnd = nextLine?.text && nextTime >= estimatedEnd + MIN_INTERLUDE_DURATION ? estimatedEnd : nextTime;
         // Ordinary LRC apportions the cue by grapheme count, including spaces.
         const segments = words?.map(segment => ({
           ...segment,
           // Some enhanced LRC files omit the final end marker.
           end: segment.end ?? Math.max(segment.start, Math.min(nextTime ?? Infinity, segment.start + 0.8))
-        })) ?? [{ text, start: time, end: nextTime }];
+        })) ?? [{ text, start: time, end: lineEnd }];
         const readable = document.createElement('span');
         readable.className = 'player-lyric-readable';
         readable.textContent = text;
@@ -564,7 +601,14 @@
         visual.setAttribute('aria-hidden', 'true');
         label.append(readable, visual);
         sweeps[index] = buildSweep(visual, segments);
-        scrollCues.push({ index, time });
+        const previousCue = scrollCues.at(-1);
+        const interludeStart = previousCue?.end;
+        const cue = { index, time, end: segments.at(-1).end, interludeStart };
+        if (!previousCue || time >= interludeStart + MIN_INTERLUDE_DURATION) {
+          cue.note = createInterludeNote();
+          button.append(cue.note);
+        }
+        scrollCues.push(cue);
         button.append(label);
         const translatedText = inlineTranslation || translations.get(time);
         if (translatedText) {
