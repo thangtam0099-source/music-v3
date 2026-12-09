@@ -4406,7 +4406,7 @@ html, body {
   }
 
   .header-mobile-name {
-    display: none; /* Hide text on small screens, keep only icon for clean fit */
+    white-space: nowrap;
   }
 
   .history-nav-group {
@@ -4991,6 +4991,11 @@ html, body {
   .app-header {
     padding: 0 6px;
     gap: 6px;
+  }
+
+  .header-mobile-logo,
+  .header-mobile-icon {
+    display: none;
   }
 }
 
