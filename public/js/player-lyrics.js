@@ -204,6 +204,8 @@
     let scrollCues = [];
     let scrollDuration;
     let scrollLead;
+    let popInDuration;
+    let popOutDuration;
     let easeScroll;
     let edge;
     let pad;
@@ -286,6 +288,8 @@
       pad = parseFloat(styles.getPropertyValue('--pad'));
       scrollDuration = cssSeconds(styles.getPropertyValue('--scroll-dur').trim());
       scrollLead = cssSeconds(styles.getPropertyValue('--scroll-lead').trim());
+      popInDuration = cssSeconds(styles.getPropertyValue('--pop-in').trim());
+      popOutDuration = cssSeconds(styles.getPropertyValue('--pop-out').trim());
       easeScroll = scrollEasing(styles.getPropertyValue('--scroll-ease'));
       content.style.setProperty('--anchor-top', `${anchor}cqh`);
       content.style.setProperty('--anchor-bottom', `${100 - anchor}cqh`);
@@ -383,15 +387,23 @@
       const interludeStart = nextCueIndex === 0 ? lyricOffset : nextCue?.interludeStart;
       const showNote = nextCue?.note && !audio.ended && time >= interludeStart &&
         nextCue.time >= interludeStart + MIN_INTERLUDE_DURATION;
-      const note = showNote ? nextCue.note : undefined;
+      // Let the note finish its pop when playback reaches the first sung cue.
+      const finishedCue = scrollCues[nextCueIndex - 1];
+      const finishAge = time - finishedCue?.time;
+      const finishing = !jump && !audio.ended && activeNote && finishedCue?.note === activeNote &&
+        finishAge < popInDuration + popOutDuration;
+      const note = showNote ? nextCue.note : finishing ? activeNote : undefined;
       if (note !== activeNote) {
         activeNote?.setAttribute('hidden', '');
         note?.removeAttribute('hidden');
         activeNote = note;
       }
       if (note) {
-        const progress = (time - interludeStart) / (nextCue.time - interludeStart);
+        const progress = showNote ? (time - interludeStart) / (nextCue.time - interludeStart) : 1;
+        const fade = showNote ? 0 : clampProgress((finishAge - popInDuration) / popOutDuration);
+        note.classList.toggle('is-popping', !showNote && finishAge < popInDuration);
         note.style.setProperty('--interlude-progress', progress.toFixed(4));
+        note.style.setProperty('--interlude-opacity', (1 - fade).toFixed(4));
       }
       const index = showNote ? -1 : window.TamLyricsFormat.activeLineAt(lines, time);
       if (jump) {
