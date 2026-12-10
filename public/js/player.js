@@ -391,6 +391,9 @@
   }
 
   window.playYouTubeSong = (videoId, videos) => {
+    const idx = videos.findIndex(video => video.id === videoId);
+    if (idx === -1) return;
+    closeNowPlayingModal();
     if (isYouTube() && currentTrackData.id === videoId && youtube.hasVideo()) {
       setYouTubeVisible(true);
       youtube.play();
@@ -403,7 +406,7 @@
       image: video.thumbnail?.startsWith('https://i.ytimg.com/') ? video.thumbnail : '',
       source: 'youtube'
     }));
-    playYouTubeIndex(youtubeQueue.findIndex(video => video.id === videoId));
+    playYouTubeIndex(idx);
   };
 
   window.toggleNowPlayingVideo = () => {
@@ -1101,6 +1104,7 @@
         row.querySelector('.queue-item-artist').textContent = song.artist;
         row.onclick = () => {
           closeQueueDrawer();
+          closeNowPlayingModal();
           playYouTubeIndex(idx);
         };
         return row;

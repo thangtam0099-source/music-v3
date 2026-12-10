@@ -3399,7 +3399,7 @@ h1, h2, h3, h4, h5 {
   display: block;
   inset: auto max(12px, env(safe-area-inset-right)) calc(var(--player-height) + 12px) auto;
   z-index: 1040;
-  width: min(400px, calc(100% - 24px));
+  width: min(360px, calc(100% - 24px));
   border: 1px solid #ffffff24;
   border-radius: var(--radius-md);
   background: #121317;
@@ -3412,12 +3412,12 @@ h1, h2, h3, h4, h5 {
 
 .youtube-docked .now-playing-content { display: block; height: auto; padding: 0; }
 .youtube-docked .youtube-dock-toolbar { display: flex; align-items: center; justify-content: space-between; padding-inline: 8px; }
-.youtube-docked .youtube-dock-title { width: auto; padding-inline: 8px; font-weight: 750; }
+.youtube-docked .youtube-dock-title { padding-inline: 8px; font-weight: 750; }
 .youtube-docked .youtube-frame iframe { border-radius: 0; }
 
 @media (max-width: 768px) {
   .now-playing-modal.youtube-docked {
-    width: min(360px, calc(100% - 24px));
+    width: min(320px, calc(100% - 24px));
     bottom: calc(var(--mobile-nav-height) + var(--mobile-mini-height) + env(safe-area-inset-bottom, 0px) + 12px);
   }
 }
@@ -3430,7 +3430,6 @@ h1, h2, h3, h4, h5 {
   .now-playing-modal.youtube-docked {
     top: max(4px, env(safe-area-inset-top));
     bottom: auto;
-    width: min(320px, calc(100% - 24px));
   }
 
   .youtube-docked .youtube-dock-toolbar { display: none; }
