@@ -48,7 +48,7 @@
         thumb.alt = '';
         thumb.loading = 'lazy';
         thumb.decoding = 'async';
-        button.querySelector('.song-card-media').replaceChildren(thumb);
+        button.querySelector('.song-card-placeholder').replaceWith(thumb);
       }
 
       const title = button.querySelector('.song-card-name');

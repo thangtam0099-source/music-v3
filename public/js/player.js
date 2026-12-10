@@ -53,7 +53,6 @@
   const nowPlayingBackdrop = document.getElementById('nowPlayingBackdrop');
   const modalLikeBtn = document.getElementById('modalLikeBtn');
   const modalPlayPauseBtn = document.getElementById('modalPlayPauseBtn');
-  const sourceLabel = document.getElementById('nowPlayingSourceLabel');
   const youtubeSection = document.getElementById('nowPlayingYouTube');
   const youtubeToggle = document.getElementById('nowPlayingVideoToggle');
   const libraryActions = document.querySelectorAll(
@@ -68,6 +67,7 @@
 
   // ── PLAYBACK STATE ──────────────────────────────────────────────
   let currentIdx = -1;
+  let equalizerStart = null;
   let isPlaying = false;
   let repeatMode = 0; // 0 = off, 1 = repeat one (bỏ lặp lại toàn bộ)
   let isShuffled = false;
@@ -282,6 +282,7 @@
     const songs = window.SONGS || [];
     if (!isYouTube()) currentIdx = currentTrackData ? songs.findIndex(song => Number(song.id) === Number(currentTrackData.id)) : -1;
     syncActiveCards(isYouTube() ? -1 : currentIdx);
+    updatePlayIcons();
     if (document.getElementById('queueDrawer')?.classList.contains('open')) updateQueueDrawer();
   }
 
@@ -332,7 +333,6 @@
     if (mobileMiniPlayer) mobileMiniPlayer.classList.add('visible');
     document.body.classList.add('has-current-track');
     for (const action of libraryActions) action.hidden = isYouTube();
-    sourceLabel.textContent = isYouTube() ? 'YouTube' : 'Tâm Music';
     syncYouTubeSurface();
     updatePlayerMeta(song);
     updateCover(song.image);
@@ -399,7 +399,7 @@
     youtubeQueue = videos.map(video => ({
       id: video.id,
       title: video.title,
-      artist: video.channel,
+      artist: video.channel || 'Tâm Music',
       image: video.thumbnail?.startsWith('https://i.ytimg.com/') ? video.thumbnail : '',
       source: 'youtube'
     }));
@@ -624,8 +624,21 @@
     });
     document.querySelectorAll('.youtube-song-card').forEach(card => {
       const selected = isYouTube() && card.dataset.youtubeId === currentTrackData.id;
+      card.classList.toggle('is-playing', selected && isPlaying);
       card.classList.toggle('active', selected);
       card.setAttribute('aria-pressed', String(selected));
+    });
+
+    if (!isPlaying) {
+      equalizerStart = null;
+      return;
+    }
+    // Keep newly rendered cards on the same timeline as the queue.
+    equalizerStart ??= document.timeline?.currentTime;
+    if (equalizerStart == null) return;
+    document.querySelectorAll('.is-playing :is(.card-equalizer, .row-equalizer-anim, .song-playing-anim, .queue-playing-waves) > span').forEach(bar => {
+      const animation = bar.getAnimations?.().find(item => item.animationName === 'equalizeBar');
+      if (animation && animation.startTime !== equalizerStart) animation.startTime = equalizerStart;
     });
   }
 
@@ -1085,7 +1098,7 @@
           art.append(image);
         } else art.textContent = '🎵';
         row.querySelector('.queue-item-title').textContent = song.title;
-        row.querySelector('.queue-item-artist').textContent = song.artist || 'YouTube';
+        row.querySelector('.queue-item-artist').textContent = song.artist;
         row.onclick = () => {
           closeQueueDrawer();
           playYouTubeIndex(idx);
@@ -1149,6 +1162,45 @@
 
   // ── UNINTERRUPTED AUDIO SPA / PJAX NAVIGATION ──────────────────
   function setupSpaNavigation() {
+    document.addEventListener('submit', async e => {
+      const form = e.target;
+      if (e.defaultPrevented || !form.matches('.contact-form')) return;
+      e.preventDefault();
+      const button = form.querySelector('button[type="submit"]');
+      if (button.disabled) return;
+      const field = form.elements.message;
+      const status = form.querySelector('#contactStatus');
+      button.disabled = true;
+      field.removeAttribute('aria-invalid');
+      field.removeAttribute('aria-errormessage');
+      status.classList.remove('contact-error');
+      status.textContent = 'Đang gửi góp ý…';
+      try {
+        const response = await fetch(form.action, {
+          method: 'POST',
+          headers: { Accept: 'application/json' },
+          body: new URLSearchParams(new FormData(form))
+        });
+        if (!response.ok && response.status !== 422) throw new Error('Feedback request failed');
+        const result = await response.json();
+        if (response.ok) {
+          form.reset();
+          status.textContent = result.message;
+        } else {
+          status.classList.add('contact-error');
+          status.textContent = result.error;
+          field.setAttribute('aria-invalid', 'true');
+          field.setAttribute('aria-errormessage', status.id);
+          field.focus();
+        }
+      } catch {
+        status.classList.add('contact-error');
+        status.textContent = 'Chưa gửi được góp ý. Vui lòng thử lại.';
+      } finally {
+        button.disabled = false;
+      }
+    });
+
     document.addEventListener('click', e => {
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       const link = e.target.closest('a');
@@ -1215,7 +1267,7 @@
         window.initYouTubeResults?.();
         document.title = doc.title;
 
-        if (!renderFavorites()) {
+        if (urlPath.split('?')[0] !== '/contact' && !renderFavorites()) {
           window.SONGS = [];
           const playlistScript = doc.querySelector('script[data-playlist-page]');
           if (playlistScript) {
@@ -1256,8 +1308,13 @@
       else if (navTarget === 'albums' && pathname.startsWith('/albums')) isActive = true;
       else if (navTarget === 'playlists' && pathname.startsWith('/playlists')) isActive = true;
       else if (navTarget === 'favorites' && pathname === '/favorites') isActive = true;
+      else if (navTarget === 'contact' && pathname === '/contact') isActive = true;
 
       el.classList.toggle('active', isActive);
+      if (navTarget === 'contact') {
+        if (isActive) el.setAttribute('aria-current', 'page');
+        else el.removeAttribute('aria-current');
+      }
     });
   }
 

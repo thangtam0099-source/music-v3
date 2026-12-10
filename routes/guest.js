@@ -85,6 +85,37 @@ router.get('/albums/:id', async (req, res) => {
   });
 });
 
+async function renderContact(req, res, { message = '', error = null, sent = false } = {}) {
+  const { rows } = await db.execute('SELECT * FROM settings WHERE id = 1');
+  res.render('contact', { user: req.session.user, settings: rows[0] || {}, message, error, sent });
+}
+
+router.get('/contact', async (req, res, next) => {
+  try {
+    await renderContact(req, res, { sent: req.query.sent === '1' });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post('/contact', async (req, res, next) => {
+  const message = typeof req.body.message === 'string' ? req.body.message.trim() : '';
+  const wantsJson = req.accepts(['html', 'json']) === 'json';
+  try {
+    if (!message || message.length > 2000) {
+      const error = 'Vui lòng nhập góp ý từ 1 đến 2.000 ký tự.';
+      res.status(422);
+      if (wantsJson) return res.json({ error });
+      return await renderContact(req, res, { message, error });
+    }
+    await db.execute('INSERT INTO feedback (message) VALUES (?)', [message]);
+    if (wantsJson) return res.status(201).json({ message: 'Cảm ơn bạn đã gửi góp ý!' });
+    res.redirect(303, '/contact?sent=1');
+  } catch (error) {
+    next(error);
+  }
+});
+
 // Trang Bài hát yêu thích
 router.get('/favorites', async (req, res) => {
   const { rows: songs } = await db.execute(`SELECT ${songColumns} FROM music ORDER BY title COLLATE NOCASE ASC`);

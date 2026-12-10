@@ -85,6 +85,12 @@ async function initDB() {
       messenger_url    TEXT,
       zalo_url         TEXT
     );
+
+    CREATE TABLE IF NOT EXISTS feedback (
+      id         INTEGER PRIMARY KEY AUTOINCREMENT,
+      message    TEXT NOT NULL,
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
   `);
 
   for (const column of [

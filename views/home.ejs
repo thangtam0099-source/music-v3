@@ -145,6 +145,9 @@
                 <button type="button" class="song-card youtube-song-card" aria-controls="nowPlayingYouTube" aria-pressed="false">
                   <span class="song-card-media">
                     <span class="song-card-placeholder" aria-hidden="true">🎵</span>
+                    <span class="song-playing-anim" aria-hidden="true">
+                      <span></span><span></span><span></span><span></span>
+                    </span>
                   </span>
                   <span class="song-card-details">
                     <span class="song-card-name"></span>
@@ -256,7 +259,7 @@
       hotLabel: s.hot_label || 'HOT'
     }))) %>;
   </script>
-  <script src="/js/player.js?v=4.14"></script>
+  <script src="/js/player.js?v=4.15"></script>
   <script src="/js/playlist.js?v=4.2"></script>
   <script src="/js/search.js?v=4.6"></script>
 </body>

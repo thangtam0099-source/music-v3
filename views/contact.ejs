@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="dark">
+<head>
+  <%- include('partials/head') %>
+  <title>Liên hệ — Tâm Music</title>
+</head>
+<body class="app-body" <% if (settings.background) { %> style="--custom-bg: url('<%= settings.background %>');" <% } %>>
+  <div class="app-layout">
+    <%- include('partials/sidebar', { user, settings, activeNav: 'contact' }) %>
+    <div class="app-main-viewport">
+      <%- include('partials/header', { user, settings }) %>
+      <main class="main-content" id="mainContent">
+        <section class="contact-page" aria-labelledby="contactHeading">
+          <div class="page-title-banner">
+            <div class="page-title-group">
+              <h1 class="page-main-heading" id="contactHeading">Liên hệ</h1>
+              <p class="page-subheading">Góp ý về trải nghiệm nghe nhạc, đề xuất bài hát hoặc chia sẻ ý tưởng với Tâm Music.</p>
+            </div>
+          </div>
+          <form action="/contact" method="post" class="contact-form">
+            <label for="contactMessage">Nội dung góp ý</label>
+            <textarea id="contactMessage" name="message" rows="6" maxlength="2000" required aria-describedby="contactHint"<% if (error) { %> aria-invalid="true" aria-errormessage="contactStatus"<% } %>><%= message %></textarea>
+            <p id="contactHint" class="page-subheading">Tối đa 2.000 ký tự.</p>
+            <button type="submit" class="btn btn-primary">Gửi góp ý</button>
+            <p id="contactStatus" role="status"<% if (error) { %> class="contact-error"<% } %>><%= error || (sent ? 'Cảm ơn bạn đã gửi góp ý!' : '') %></p>
+          </form>
+          <% if (settings.facebook_url || settings.messenger_url) { %>
+            <section class="contact-social" aria-labelledby="contactSocialHeading">
+              <h2 id="contactSocialHeading">Kết nối với Tâm Music</h2>
+              <div class="contact-social-links">
+                <% if (settings.facebook_url) { %>
+                  <a class="btn btn-ghost" href="<%= settings.facebook_url %>" target="_blank" rel="noopener noreferrer">Mở Facebook</a>
+                <% } %>
+                <% if (settings.messenger_url) { %>
+                  <a class="btn btn-ghost" href="<%= settings.messenger_url %>" target="_blank" rel="noopener noreferrer">Nhắn qua Messenger</a>
+                <% } %>
+              </div>
+            </section>
+          <% } %>
+        </section>
+        <%- include('partials/footer', { settings }) %>
+      </main>
+    </div>
+  </div>
+  <%- include('partials/player') %>
+  <%- include('partials/mobile_nav', { user, activeNav: 'contact' }) %>
+  <script src="/js/player.js?v=4.15"></script>
+  <script src="/js/playlist.js?v=4.2"></script>
+  <script src="/js/search.js?v=4.6"></script>
+</body>
+</html>

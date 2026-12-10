@@ -42,22 +42,13 @@
     <span class="tab-label">Tìm kiếm</span>
   </button>
 
-  <% if (user) { %>
-    <a href="/logout" class="mobile-nav-tab" title="Đăng xuất (<%= user.username %>)">
-      <span class="tab-icon">
-        <span class="mobile-avatar-badge"><%= user.username.charAt(0).toUpperCase() %></span>
-      </span>
-      <span class="tab-label"><%= user.username.length > 7 ? user.username.slice(0,6) + '…' : user.username %></span>
-    </a>
-  <% } else { %>
-    <a href="/login" class="mobile-nav-tab">
-      <span class="tab-icon">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path>
-          <circle cx="12" cy="7" r="4"></circle>
-        </svg>
-      </span>
-      <span class="tab-label">Đăng nhập</span>
-    </a>
-  <% } %>
+  <a href="/contact" class="mobile-nav-tab<%= activeNav === 'contact' ? ' active' : '' %>" data-nav="contact"<% if (activeNav === 'contact') { %> aria-current="page"<% } %>>
+    <span class="tab-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M21 11.5a7.5 7.5 0 0 1-7.5 7.5H8l-5 3 1.4-5.6A7.5 7.5 0 0 1 9.5 4h4a7.5 7.5 0 0 1 7.5 7.5Z"></path>
+        <path d="M8 10h8M8 14h5"></path>
+      </svg>
+    </span>
+    <span class="tab-label">Liên hệ</span>
+  </a>
 </nav>

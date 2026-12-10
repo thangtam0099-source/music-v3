@@ -289,6 +289,25 @@ router.get('/settings', requireAdmin, async (req, res) => {
   }));
 });
 
+router.get('/feedback', requireAdmin, async (req, res, next) => {
+  const cursor = Number(req.query.before);
+  const before = Number.isSafeInteger(cursor) && cursor > 0 ? cursor : null;
+  const pageSize = 25;
+  try {
+    const { rows } = await db.execute(
+      `SELECT id, message, created_at FROM feedback ${before ? 'WHERE id < ?' : ''} ORDER BY id DESC LIMIT ?`,
+      before ? [before, pageSize + 1] : [pageSize + 1]
+    );
+    const feedback = rows.slice(0, pageSize);
+    res.render('admin', base({
+      user: req.session.user, page: 'feedback', settings: await getSettings(), feedback,
+      before, nextBefore: rows.length > pageSize ? feedback.at(-1).id : null
+    }));
+  } catch (error) {
+    next(error);
+  }
+});
+
 // ── POST /admin/settings/update ─────────────────
 // Nhận URL Cloudinary và nội dung footer từ form cài đặt
 router.post('/settings/update', requireAdmin, async (req, res) => {

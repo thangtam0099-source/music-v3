@@ -115,7 +115,7 @@ body.app-body:has(> .site-artwork-backdrop) {
   background: linear-gradient(160deg, #0003, #0008 62%, #000b);
 }
 
-body:has(> .site-artwork-backdrop) :is(.app-sidebar, .app-header, .app-player-bar, .mobile-mini-player, .mobile-bottom-nav) {
+body:has(> .site-artwork-backdrop) :is(.app-sidebar, .app-header, .app-player-bar, .mobile-mini-player) {
   background: var(--app-chrome-surface, #070809e8);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
@@ -1299,19 +1299,22 @@ h1, h2, h3, h4, h5 {
   display: flex;
 }
 
-.card-equalizer span, .row-equalizer-anim span, .queue-playing-waves span {
+:is(.card-equalizer, .row-equalizer-anim, .song-playing-anim, .queue-playing-waves) > span {
   display: block;
   width: 3px;
-  height: 16px;
+  height: 4px;
   background: var(--accent);
   border-radius: var(--radius-pill);
 }
-.card-equalizer span, .row-equalizer-anim span {
-  animation: equalizeBar 0.8s ease-in-out infinite alternate;
+
+@media (prefers-reduced-motion: no-preference) {
+  .is-playing :is(.card-equalizer, .row-equalizer-anim, .song-playing-anim, .queue-playing-waves) > span {
+    animation: equalizeBar 0.8s ease-in-out infinite alternate;
+  }
+  .is-playing :is(.card-equalizer, .row-equalizer-anim, .song-playing-anim, .queue-playing-waves) > span:nth-child(2) { animation-delay: -0.2s; }
+  .is-playing :is(.card-equalizer, .row-equalizer-anim, .song-playing-anim, .queue-playing-waves) > span:nth-child(3) { animation-delay: -0.4s; }
+  .is-playing :is(.card-equalizer, .row-equalizer-anim, .song-playing-anim, .queue-playing-waves) > span:nth-child(4) { animation-delay: -0.1s; }
 }
-.card-equalizer span:nth-child(2) { animation-delay: 0.2s; }
-.card-equalizer span:nth-child(3) { animation-delay: 0.4s; }
-.card-equalizer span:nth-child(4) { animation-delay: 0.1s; }
 
 @keyframes equalizeBar {
   0% { height: 4px; }
@@ -1837,18 +1840,6 @@ h1, h2, h3, h4, h5 {
 .song-card.is-playing .song-playing-anim {
   display: flex;
 }
-.song-playing-anim span {
-  display: block;
-  width: 3px;
-  height: 16px;
-  background: var(--accent);
-  border-radius: var(--radius-pill);
-  animation: equalizeBar 0.8s ease-in-out infinite alternate;
-}
-.song-playing-anim span:nth-child(2) { animation-delay: 0.2s; }
-.song-playing-anim span:nth-child(3) { animation-delay: 0.4s; }
-.song-playing-anim span:nth-child(4) { animation-delay: 0.1s; }
-
 .song-card-details {
   flex: 1;
   min-width: 0;
@@ -2857,9 +2848,7 @@ h1, h2, h3, h4, h5 {
   right: 0;
   height: calc(var(--mobile-nav-height) + env(safe-area-inset-bottom, 0px));
   padding-bottom: env(safe-area-inset-bottom, 0px);
-  background: var(--bg-translucent);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  background: #000;
   border-top: 1px solid var(--border-subtle);
   z-index: 950;
   align-items: center;
@@ -2871,7 +2860,7 @@ h1, h2, h3, h4, h5 {
   flex-direction: column;
   align-items: center;
   gap: 4px;
-  color: var(--text-muted);
+  color: var(--text-secondary);
   font-size: 0.72rem;
   font-weight: 600;
   padding: 6px 12px;
@@ -2885,19 +2874,6 @@ h1, h2, h3, h4, h5 {
 .tab-icon svg {
   width: 22px;
   height: 22px;
-}
-
-.mobile-avatar-badge {
-  width: 22px;
-  height: 22px;
-  border-radius: var(--radius-pill);
-  background: var(--accent);
-  color: var(--text-inverse);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.75rem;
-  font-weight: 800;
 }
 
 /* Expanded Now Playing */
@@ -3603,22 +3579,8 @@ h1, h2, h3, h4, h5 {
   visibility: hidden;
 }
 
-.queue-playing-waves span {
-  height: 4px;
-}
-
 .queue-drawer.open .queue-current-card.is-playing .queue-playing-waves {
   visibility: visible;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .queue-drawer.open .queue-current-card.is-playing .queue-playing-waves span {
-    animation: equalizeBar 0.8s ease-in-out infinite alternate;
-  }
-
-  .queue-playing-waves span:nth-child(2) { animation-delay: -0.4s; }
-  .queue-playing-waves span:nth-child(3) { animation-delay: -0.7s; }
-  .queue-playing-waves span:nth-child(4) { animation-delay: -0.2s; }
 }
 
 .queue-title {
@@ -4472,6 +4434,92 @@ html, body {
   line-height: 1.45;
 }
 
+.contact-page {
+  max-width: 38rem;
+}
+
+.contact-page .page-title-group .page-subheading {
+  text-wrap: pretty;
+}
+
+.contact-page .btn {
+  min-height: 44px;
+}
+
+.contact-form {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+
+.contact-form label {
+  font-weight: 700;
+}
+
+.contact-form textarea {
+  width: 100%;
+  padding: 12px;
+  resize: vertical;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font: inherit;
+}
+
+.contact-form textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.contact-form textarea[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+.contact-form .contact-error {
+  color: var(--danger);
+}
+
+#contactStatus:empty {
+  position: absolute;
+}
+
+.contact-social {
+  display: grid;
+  gap: 12px;
+  margin-top: 32px;
+}
+
+.contact-social h2 {
+  font-size: 1rem;
+}
+
+.contact-social-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.feedback-entry {
+  padding-block: 12px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.feedback-entry time {
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+}
+
+.feedback-entry p {
+  margin-top: 4px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.feedback-entry + .contact-social-links {
+  margin-top: 16px;
+}
+
 /* Mobile brand logo/text */
 .header-mobile-brand {
   display: none;
@@ -4650,13 +4698,10 @@ html, body {
     gap: 6px;
   }
 
-  .header-login-ghost {
-    display: none; /* Hide extra login button in header since mobile bottom nav and sidebar have it */
-  }
-
-  .header-register-btn {
+  .header-auth-btn {
     padding: 5px 10px;
     font-size: 0.78rem;
+    min-height: 36px;
   }
 
   .header-user-pill {
@@ -4756,9 +4801,11 @@ html, body {
 
   .mobile-nav-tab {
     flex: 1;
+    justify-content: center;
     padding: 4px 2px;
     gap: 2px;
-    font-size: 0.65rem;
+    font-size: 0.75rem;
+    min-height: 44px;
     min-width: 0;
     text-align: center;
   }

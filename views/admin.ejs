@@ -56,6 +56,11 @@
       Cài đặt giao diện
     </a>
 
+    <a href="/admin/feedback" class="nav-link"<% if (page === 'feedback') { %> aria-current="page"<% } %>>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 2H4a2 2 0 0 0-2 2v18l4-4h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2ZM6 7h12v2H6Zm0 4h8v2H6Z"/></svg>
+      Góp ý
+    </a>
+
     <div class="nav-label nav-account">Tài khoản</div>
 
     <a href="/" class="nav-link" target="_blank" rel="noopener">
@@ -132,6 +137,28 @@
           </tbody>
         </table>
       </div>
+    </div>
+  <% } %>
+
+  <% if (page === 'feedback') { %>
+    <h1 class="page-title">Góp ý</h1>
+    <div class="card">
+      <% if (!feedback.length) { %>
+        <p>Chưa có góp ý trên trang này.</p>
+      <% } %>
+      <% feedback.forEach(item => { %>
+        <% const receivedAt = new Date(item.created_at.replace(' ', 'T') + 'Z'); %>
+        <article class="feedback-entry">
+          <time datetime="<%= receivedAt.toISOString() %>"><%= receivedAt.toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) %></time>
+          <p><%= item.message %></p>
+        </article>
+      <% }); %>
+      <% if (before || nextBefore) { %>
+        <nav class="contact-social-links" aria-label="Phân trang góp ý">
+          <% if (before) { %><a class="btn btn-outline btn-sm" href="/admin/feedback">Góp ý mới nhất</a><% } %>
+          <% if (nextBefore) { %><a class="btn btn-outline btn-sm" href="/admin/feedback?before=<%= nextBefore %>">Góp ý cũ hơn</a><% } %>
+        </nav>
+      <% } %>
     </div>
   <% } %>
 
