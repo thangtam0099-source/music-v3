@@ -120,13 +120,22 @@
               <h3 id="youtubeResultsTitle">Kết quả từ YouTube</h3>
               <p role="status" id="youtubeResultsStatus"></p>
               <div class="youtube-video-player" id="youtubePlayer"></div>
-              <ul class="youtube-video-list" id="youtubeVideoList"></ul>
-              <p class="youtube-privacy">
-                Khi tìm bên ngoài thư viện, từ khóa được gửi tới YouTube. Khi mở video, YouTube có thể
-                nhận thông tin thiết bị và hoạt động xem. Khi sử dụng tính năng này, bạn đồng ý với
-                <a href="https://www.youtube.com/t/terms">Điều khoản YouTube</a>.
-                <a href="https://policies.google.com/privacy">Chính sách quyền riêng tư của Google</a>
-              </p>
+              <template id="youtubeSongCard">
+                <button type="button" class="song-card youtube-song-card" aria-controls="youtubePlayer" aria-pressed="false">
+                  <span class="song-card-media">
+                    <span class="song-card-placeholder" aria-hidden="true">🎵</span>
+                  </span>
+                  <span class="song-card-details">
+                    <span class="song-card-name"></span>
+                    <span class="song-card-artist"></span>
+                  </span>
+                  <span class="song-card-footer-actions" aria-hidden="true">
+                    <span class="card-icon-action">
+                      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                    </span>
+                  </span>
+                </button>
+              </template>
             </section>
           <% } %>
           <% if (songs.length === 0) { %>
@@ -228,9 +237,9 @@
   </script>
   <script src="/js/player.js?v=4.12"></script>
   <script src="/js/playlist.js?v=4.2"></script>
-  <script src="/js/search.js?v=4.4"></script>
+  <script src="/js/search.js?v=4.5"></script>
   <% if (q && songs.length === 0) { %>
-    <script src="/js/youtube-results.js"></script>
+    <script src="/js/youtube-results.js?v=2"></script>
   <% } %>
 </body>
 </html>

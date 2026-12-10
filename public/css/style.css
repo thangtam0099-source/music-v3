@@ -879,14 +879,17 @@ h1, h2, h3, h4, h5 {
 .youtube-results:not([hidden]) {
   display: grid;
   gap: 12px;
-  max-width: 760px;
+  margin-bottom: 12px;
 }
 
 .youtube-results h3 { scroll-margin-top: 100px; }
 
+.showing-youtube :is(.catalog-count-pill, .sort-selector-group) { display: none; }
+
 .youtube-video-player:empty,
-.youtube-video-list:empty,
 .empty-catalog-state[hidden] { display: none; }
+
+.youtube-video-player { max-width: 760px; }
 
 .youtube-video-player iframe {
   display: block;
@@ -896,55 +899,23 @@ h1, h2, h3, h4, h5 {
   border: 0;
 }
 
-.youtube-video-list {
-  display: grid;
-  gap: 6px;
-  list-style: none;
-}
-
-.youtube-video-choice {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  min-height: 44px;
-  padding: 8px 12px;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-xs);
-  background: var(--bg-surface);
-  color: var(--text-primary);
+.youtube-song-card {
   text-align: start;
+  cursor: pointer;
 }
 
-.youtube-video-choice:hover,
-.youtube-video-choice[aria-pressed="true"] { background: var(--bg-surface-hover); }
-.youtube-video-choice:focus-visible { outline: 2px solid var(--accent); }
-
-.youtube-video-choice::after {
-  content: '';
-  margin-inline-start: auto;
-  flex: none;
-  border-block: 5px solid transparent;
-  border-inline-start: 8px solid currentColor;
-}
-
-.youtube-video-choice img {
-  flex: none;
-  width: clamp(78px, 22vw, 128px);
-  aspect-ratio: 16 / 9;
-  object-fit: contain;
-}
-
-.youtube-video-choice > span {
-  display: grid;
-  gap: 4px;
-  min-width: 0;
+.youtube-song-card:focus-visible { outline: 2px solid var(--accent); }
+.view-grid .youtube-song-card .song-card-media { aspect-ratio: 16 / 9 !important; }
+.youtube-song-card .song-card-thumb { object-fit: contain !important; }
+.youtube-song-card .song-card-name {
+  display: -webkit-box !important;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal !important;
   overflow-wrap: anywhere;
 }
-
-.youtube-video-choice span span,
-.youtube-privacy { color: var(--text-secondary); font-size: .85rem; }
-.youtube-privacy a { text-decoration: underline; }
+.youtube-song-card .song-card-footer-actions { flex-shrink: 0; }
+.view-list .youtube-song-card .song-card-footer-actions { margin: 0; padding: 0; }
 
 .header-right {
   display: flex;

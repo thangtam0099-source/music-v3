@@ -4,7 +4,9 @@
   const section = document.getElementById('youtubeResults');
   if (!section) return;
 
-  const list = document.getElementById('youtubeVideoList');
+  const list = document.getElementById('songsContainer');
+  const catalog = document.getElementById('allSongsSection');
+  const cardTemplate = document.getElementById('youtubeSongCard');
   const player = document.getElementById('youtubePlayer');
   const status = document.getElementById('youtubeResultsStatus');
   const localEmpty = document.getElementById('localSearchEmpty');
@@ -18,10 +20,12 @@
   };
   let loading = false;
   let selected;
+  let requestedId;
 
   function closeVideo() {
     player.replaceChildren();
     selected?.setAttribute('aria-pressed', 'false');
+    selected?.classList.remove('active');
     selected = undefined;
   }
 
@@ -34,6 +38,7 @@
     closeVideo();
     selected = button;
     button.setAttribute('aria-pressed', 'true');
+    button.classList.add('active');
 
     const iframe = document.createElement('iframe');
     iframe.title = `YouTube — ${video.title}`;
@@ -45,38 +50,46 @@
     iframe.src = `https://www.youtube-nocookie.com/embed/${video.id}?autoplay=1&playsinline=1`;
   }
 
-  function videoRow(video) {
-    const row = document.createElement('li');
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'youtube-video-choice';
-    button.setAttribute('aria-controls', player.id);
-    button.setAttribute('aria-pressed', 'false');
+  function videoCard(video) {
+    const button = cardTemplate.content.firstElementChild.cloneNode(true);
+    button.dataset.youtubeId = video.id;
     button.setAttribute('aria-label', `Phát ${video.title} trên YouTube`);
     if (video.thumbnail?.startsWith('https://i.ytimg.com/')) {
       const thumb = document.createElement('img');
+      thumb.className = 'song-card-thumb';
       thumb.src = video.thumbnail;
       thumb.alt = '';
       thumb.loading = 'lazy';
-      button.append(thumb);
+      thumb.decoding = 'async';
+      button.querySelector('.song-card-media').replaceChildren(thumb);
     }
 
-    const text = document.createElement('span');
-    const title = document.createElement('strong');
-    const channel = document.createElement('span');
+    const title = button.querySelector('.song-card-name');
+    const channel = button.querySelector('.song-card-artist');
+    title.title = video.title;
     title.textContent = video.title;
+    channel.title = video.channel || '';
     channel.textContent = video.channel || '';
-    text.append(title, channel);
-    button.append(text);
     button.addEventListener('click', () => playVideo(video, button));
-    row.append(button);
-    return row;
+    return button;
+  }
+
+  function showResults(videoId) {
+    const card = videoId && [...list.children].find(item => item.dataset.youtubeId === videoId);
+    if (card) card.click();
+    else section.querySelector('h3').scrollIntoView({ block: 'nearest' });
   }
 
   audio?.addEventListener('play', closeVideo);
 
-  window.loadYouTubeResults = async function () {
+  window.loadYouTubeResults = async function (videoId) {
+    if (videoId) requestedId = videoId;
     if (loading) return;
+    if (list.childElementCount) {
+      showResults(requestedId);
+      requestedId = undefined;
+      return;
+    }
     loading = true;
     section.hidden = false;
     status.textContent = 'Đang tìm trên YouTube…';
@@ -94,15 +107,19 @@
       }
       const videos = data.videos.filter(video => /^[\w-]{11}$/.test(video.id));
       closeVideo();
-      list.replaceChildren(...videos.map(videoRow));
+      const cards = videos.map(videoCard);
+      list.replaceChildren(...cards);
+      list.setAttribute('aria-labelledby', 'youtubeResultsTitle');
+      catalog.classList.toggle('showing-youtube', videos.length > 0);
       localEmpty.hidden = videos.length > 0;
       status.hidden = videos.length > 0;
       if (!videos.length) status.textContent = 'YouTube chưa trả về video nhạc phù hợp có thể nhúng.';
-      section.querySelector('h3').scrollIntoView({ block: 'nearest' });
+      showResults(requestedId);
     } catch {
       status.textContent = messages.error;
     } finally {
       loading = false;
+      requestedId = undefined;
     }
   };
 })();

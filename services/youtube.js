@@ -1,5 +1,9 @@
 const youtubeApi = 'https://www.googleapis.com/youtube/v3/';
 const videoIdPattern = /^[\w-]{11}$/;
+const cacheTtlMs = 5 * 60 * 1000;
+const cacheLimit = 100;
+const searchCache = new Map();
+const pendingSearches = new Map();
 
 async function youtubeRequest(resource, params, key, signal) {
   const url = new URL(resource, youtubeApi);
@@ -21,10 +25,7 @@ async function youtubeRequest(resource, params, key, signal) {
   return items;
 }
 
-async function searchYouTube(query) {
-  const key = process.env.YOUTUBE_API_KEY?.trim();
-  if (!key) return { status: 'unconfigured', videos: [] };
-
+async function fetchYouTubeResults(query, key) {
   try {
     const signal = AbortSignal.timeout(5000);
     const results = await youtubeRequest('search', {
@@ -62,6 +63,27 @@ async function searchYouTube(query) {
     console.warn('[YouTube]', error.name === 'TimeoutError' ? 'Request timed out' : error.message);
     return { status: error.quotaExceeded ? 'quota' : 'error', videos: [] };
   }
+}
+
+async function searchYouTube(query) {
+  const key = process.env.YOUTUBE_API_KEY?.trim();
+  if (!key) return { status: 'unconfigured', videos: [] };
+
+  const cacheKey = query.normalize('NFC').toLowerCase().replace(/\s+/g, ' ');
+  const cached = searchCache.get(cacheKey);
+  if (cached?.expiresAt > Date.now()) return cached.data;
+  if (pendingSearches.has(cacheKey)) return pendingSearches.get(cacheKey);
+
+  const request = fetchYouTubeResults(query, key).then(data => {
+    if (data.status === 'ready') {
+      searchCache.delete(cacheKey);
+      searchCache.set(cacheKey, { data, expiresAt: Date.now() + cacheTtlMs });
+      if (searchCache.size > cacheLimit) searchCache.delete(searchCache.keys().next().value);
+    }
+    return data;
+  }).finally(() => pendingSearches.delete(cacheKey));
+  pendingSearches.set(cacheKey, request);
+  return request;
 }
 
 module.exports = { searchYouTube };
