@@ -2,6 +2,25 @@ const express = require('express');
 const router  = express.Router();
 const { db, songColumns } = require('../database/db');
 const { lyricsForListener } = require('../services/song-lyrics');
+const { readSearchQuery, normalizeSearch, songRelevance } = require('../services/song-search');
+const { searchYouTube } = require('../services/youtube');
+
+router.post('/api/youtube-search', async (req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  const q = readSearchQuery(req.body?.q);
+  const query = normalizeSearch(q);
+  if (!query || q.length > 160) return res.status(400).json({ status: 'invalid', videos: [] });
+
+  try {
+    const { rows } = await db.execute('SELECT title, artist FROM music');
+    if (rows.some(song => songRelevance(song, query) < 3)) {
+      return res.json({ status: 'library', videos: [] });
+    }
+    res.json(await searchYouTube(q));
+  } catch (error) {
+    next(error);
+  }
+});
 
 router.get('/api/songs/:id/lyrics', async (req, res, next) => {
   res.set('Cache-Control', 'private, no-cache');
@@ -18,38 +37,21 @@ router.get('/api/songs/:id/lyrics', async (req, res, next) => {
 
 // Gợi ý nhanh dùng chung dữ liệu bài hát với tìm kiếm trang chủ.
 router.get('/api/search-suggestions', async (req, res, next) => {
-  const query = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+  const query = normalizeSearch(readSearchQuery(req.query.q));
 
   if (!query) return res.json({ suggestions: [] });
 
   try {
-    const pattern = `%${query}%`;
-    const prefixPattern = `${query}%`;
-    const { rows } = await db.execute({
-      sql: `
-        SELECT id, title, artist, album, image,
-          CASE
-            WHEN title = ? OR artist = ? THEN 0
-            WHEN title LIKE ? OR artist LIKE ? THEN 1
-            WHEN title LIKE ? OR artist LIKE ? THEN 2
-            WHEN album LIKE ? OR description LIKE ? THEN 3
-            ELSE 4
-          END AS relevance
-        FROM music
-        WHERE title LIKE ? OR artist LIKE ? OR album LIKE ? OR description LIKE ?
-        ORDER BY relevance ASC, title COLLATE NOCASE ASC
-        LIMIT 8
-      `,
-      args: [
-        query, query,
-        prefixPattern, prefixPattern,
-        pattern, pattern,
-        pattern, pattern,
-        pattern, pattern, pattern, pattern
-      ]
-    });
-
-    res.json({ suggestions: rows });
+    const { rows } = await db.execute(
+      'SELECT id, title, artist, album, image, description FROM music ORDER BY title COLLATE NOCASE ASC'
+    );
+    const suggestions = rows
+      .map(song => ({ song, relevance: songRelevance(song, query) }))
+      .filter(({ relevance }) => Number.isFinite(relevance))
+      .sort((a, b) => a.relevance - b.relevance)
+      .slice(0, 8)
+      .map(({ song: { id, title, artist, album, image } }) => ({ id, title, artist, album, image }));
+    res.json({ suggestions });
   } catch (err) {
     next(err);
   }
@@ -96,36 +98,34 @@ router.get('/favorites', async (req, res) => {
 });
 
 // Trang chủ: cho phép xem & nghe nhạc mà không cần đăng nhập
-router.get('/', async (req, res) => {
-  const { q, sort } = req.query;
+router.get('/', async (req, res, next) => {
+  const q = readSearchQuery(req.query.q);
+  const query = normalizeSearch(q);
+  const sort = req.query.sort === 'az' ? 'az' : 'newest';
+  try {
+    const order = sort === 'az' ? 'title ASC' : 'created_at DESC';
+    const { rows } = await db.execute(`SELECT ${songColumns} FROM music ORDER BY ${order}`);
+    const songs = q ? rows.filter(song => query && songRelevance(song, query) < 3) : rows;
+    const [{ rows: albums }, { rows: settingsRows }] = await Promise.all([
+      db.execute(`
+        SELECT a.*, COUNT(s.song_id) AS song_count
+        FROM albums a LEFT JOIN album_songs s ON s.album_id = a.id
+        GROUP BY a.id ORDER BY a.created_at DESC LIMIT 8
+      `),
+      db.execute('SELECT * FROM settings WHERE id = 1')
+    ]);
 
-  let sql    = `SELECT ${songColumns} FROM music`;
-  let params = [];
-
-  if (q && q.trim()) {
-    sql   += ' WHERE (title LIKE ? OR artist LIKE ?)';
-    params = [`%${q.trim()}%`, `%${q.trim()}%`];
+    res.render('home', {
+      user: req.session.user,
+      songs,
+      albums,
+      settings: settingsRows[0] || {},
+      q,
+      sort
+    });
+  } catch (error) {
+    next(error);
   }
-
-  sql += sort === 'az' ? ' ORDER BY title ASC' : ' ORDER BY created_at DESC';
-
-  const { rows: songs }    = await db.execute(sql, params);
-  const { rows: albums }   = await db.execute(`
-    SELECT a.*, COUNT(s.song_id) AS song_count
-    FROM albums a LEFT JOIN album_songs s ON s.album_id = a.id
-    GROUP BY a.id ORDER BY a.created_at DESC LIMIT 8
-  `);
-  const { rows: settingsR } = await db.execute('SELECT * FROM settings WHERE id = 1');
-  const settings = settingsR[0] || {};
-
-  res.render('home', {
-    user: req.session.user,
-    songs,
-    albums: albums || [],
-    settings,
-    q:    q    || '',
-    sort: sort || 'newest'
-  });
 });
 
 module.exports = router;

@@ -22,17 +22,6 @@
   let abortController = null;
   let activeIndex = -1;
 
-  // ── VIETNAMESE ACCENT REMOVER ──────────────────────────────────
-  function stripVietnamese(str) {
-    return (str || '')
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .replace(/đ/g, 'd')
-      .replace(/Đ/g, 'D')
-      .toLowerCase()
-      .trim();
-  }
-
   function escapeHtml(value) {
     return String(value || '')
       .replace(/&/g, '&amp;')
@@ -55,6 +44,8 @@
   }
 
   function closeSuggestions() {
+    clearTimeout(debounceTimer);
+    abortController?.abort();
     suggestionsPopover.classList.remove('visible');
     if (suggestionsList) suggestionsList.innerHTML = '';
     searchInput.setAttribute('aria-expanded', 'false');
@@ -104,7 +95,7 @@
       suggestionsList.innerHTML = `
         <div class="suggestion-empty-state">
           <span class="empty-icon">⌕</span>
-          <span>Không tìm thấy kết quả phù hợp cho "${escapeHtml(query)}"</span>
+          <span>Thư viện không có bài phù hợp cho “${escapeHtml(query)}”</span>
         </div>
       `;
     } else {
@@ -135,7 +126,8 @@
 
   async function fetchSuggestions(query) {
     if (abortController) abortController.abort();
-    abortController = new AbortController();
+    const request = new AbortController();
+    abortController = request;
 
     if (suggestionsList) {
       suggestionsList.innerHTML = `
@@ -150,17 +142,17 @@
 
     try {
       const res = await fetch(`/api/search-suggestions?q=${encodeURIComponent(query)}`, {
-        signal: abortController.signal,
+        signal: request.signal,
         headers: { Accept: 'application/json' }
       });
       if (!res.ok) throw new Error('Search failed');
       const data = await res.json();
 
-      if (searchInput.value.trim() === query) {
+      if (!request.signal.aborted && searchInput.value.trim() === query) {
         renderSuggestions(data.suggestions || [], query);
       }
     } catch (err) {
-      if (err.name !== 'AbortError') {
+      if (!request.signal.aborted) {
         closeSuggestions();
       }
     }
@@ -173,7 +165,6 @@
       searchClearBtn.style.display = query.length > 0 ? 'flex' : 'none';
     }
 
-    clearTimeout(debounceTimer);
     closeSuggestions();
 
     if (!query) return;
@@ -181,7 +172,35 @@
   });
 
   searchInput.addEventListener('keydown', e => {
+    if (e.isComposing || e.keyCode === 229) return;
     const items = suggestionsPopover.querySelectorAll('.suggestion-row-item');
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      if (e.repeat) return;
+      if (items[activeIndex]) {
+        selectItem(items[activeIndex]);
+        return;
+      }
+
+      const query = searchInput.value.trim();
+      const section = document.getElementById('youtubeResults');
+      closeSuggestions();
+      if (query && section?.dataset.query === query && window.loadYouTubeResults) {
+        window.loadYouTubeResults();
+        return;
+      }
+
+      if (query) {
+        try {
+          sessionStorage.setItem('tam-music-youtube-search', query);
+        } catch {
+          // The local search still works when browser storage is blocked.
+        }
+      }
+      searchForm.submit();
+      return;
+    }
+
     if (!suggestionsPopover.classList.contains('visible') || items.length === 0) {
       if (e.key === 'Escape') closeSuggestions();
       return;
@@ -195,11 +214,6 @@
       e.preventDefault();
       activeIndex = activeIndex <= 0 ? items.length - 1 : activeIndex - 1;
       updateActiveItem();
-    } else if (e.key === 'Enter') {
-      if (activeIndex >= 0 && items[activeIndex]) {
-        e.preventDefault();
-        selectItem(items[activeIndex]);
-      }
     } else if (e.key === 'Escape') {
       e.preventDefault();
       closeSuggestions();
@@ -242,5 +256,16 @@
       searchInput.select();
     }
   };
+
+  // Consume the keyboard request after navigation, including when local results exist.
+  try {
+    const pending = sessionStorage.getItem('tam-music-youtube-search');
+    sessionStorage.removeItem('tam-music-youtube-search');
+    if (pending && document.getElementById('youtubeResults')?.dataset.query === pending) {
+      document.addEventListener('DOMContentLoaded', () => window.loadYouTubeResults?.(), { once: true });
+    }
+  } catch {
+    // An Enter press on the empty results page can still search without storage.
+  }
 
 })();

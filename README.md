@@ -50,6 +50,13 @@ Tâm Music tự thêm cột lời bài hát khi khởi động với SQLite ho�
 
 Chạy `node --test verify/lyrics.test.js` để kiểm tra định dạng LRC, trạng thái lưu và tìm kiếm LRCLIB.
 
+## Tìm bài hát trên YouTube
+
+1. Chọn hoặc tạo một dự án trên [Google Cloud Console](https://console.cloud.google.com/) và bật [YouTube Data API v3](https://console.cloud.google.com/apis/library/youtube.googleapis.com).
+2. Trong [Credentials](https://console.cloud.google.com/apis/credentials), chọn **Create credentials → API key**. Trong **API restrictions**, giới hạn khóa cho **YouTube Data API v3**. Các yêu cầu xuất phát từ máy chủ Tâm Music, vì vậy giới hạn theo địa chỉ IP chỉ phù hợp nếu máy chủ có IP gửi cố định.
+3. Thêm `YOUTUBE_API_KEY=your_key_here` vào `.env` cạnh `server.js` và khởi động lại bằng `npm start` với Node.js 18 trở lên. Nếu triển khai trên Vercel, thêm biến cùng tên vào **Environment Variables** của dự án và triển khai lại. Giữ khóa trong cấu hình máy chủ.
+4. Mở Tâm Music, nhập tên bài chưa có trong thư viện, nhấn **Enter** và chọn một video trong **Kết quả từ YouTube**. Trình phát YouTube sẽ mở ngay trên trang. Các [lượt tìm YouTube](https://developers.google.com/youtube/data/determine_quota_cost) dùng chung hạn mức theo dự án.
+
 ---
 
 ## Tài khoản mặc định

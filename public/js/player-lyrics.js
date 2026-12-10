@@ -15,6 +15,7 @@
   const POP_LEAD = 0.05;
   const CLOCK_TOLERANCE = 0.05;
   const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+  let nextNoteId = 0;
 
   function characterCount(text) {
     return Array.from(graphemes.segment(text)).length;
@@ -32,9 +33,20 @@
     svg.setAttribute('hidden', '');
     const base = document.createElementNS(svg.namespaceURI, 'path');
     base.setAttribute('d', 'M7 14.4V3.5l9-2v4.2L10 7v11c0 2.4-2.1 4-4.7 4C2.9 22 1 20.6 1 18.6c0-2.3 2.5-4.2 5.2-4.2H7Z');
-    const fill = base.cloneNode();
-    fill.classList.add('player-lyric-note-fill');
-    svg.append(base, fill);
+    const clip = document.createElementNS(svg.namespaceURI, 'clipPath');
+    clip.id = `lyric-note-clip-${++nextNoteId}`;
+    clip.append(base.cloneNode());
+    const clipped = document.createElementNS(svg.namespaceURI, 'g');
+    clipped.setAttribute('clip-path', `url(#${clip.id})`);
+    const level = document.createElementNS(svg.namespaceURI, 'g');
+    level.classList.add('player-lyric-note-fill');
+    const wave = document.createElementNS(svg.namespaceURI, 'path');
+    wave.classList.add('player-lyric-note-wave');
+    // Two identical periods keep the wave continuous as it slides by one period.
+    wave.setAttribute('d', 'M0 0 Q6 -3 12 0 T24 0 T36 0 T48 0 V30 H0Z');
+    level.append(wave);
+    clipped.append(level);
+    svg.append(clip, base, clipped);
     return svg;
   }
 
@@ -304,8 +316,10 @@
       const anchorPx = scroll.clientHeight * anchor / 100;
       for (const cue of scrollCues) {
         cue.y = Math.max(0, lineButtons[cue.index].offsetTop - anchorPx);
+        const sweep = sweeps[cue.index];
+        if (!sweep) continue;
         let position = 0;
-        for (const word of sweeps[cue.index].words) {
+        for (const word of sweep.words) {
           word.left = position;
           word.width = word.element.offsetWidth;
           word.start = pointTime(word.startPoint);
@@ -402,6 +416,7 @@
         const progress = showNote ? (time - interludeStart) / (nextCue.time - interludeStart) : 1;
         const fade = showNote ? 0 : clampProgress((finishAge - popInDuration) / popOutDuration);
         note.classList.toggle('is-popping', !showNote && finishAge < popInDuration);
+        note.classList.toggle('is-flowing', !audio.paused && !audio.seeking && !buffering && !document.hidden);
         note.style.setProperty('--interlude-progress', progress.toFixed(4));
         note.style.setProperty('--interlude-opacity', (1 - fade).toFixed(4));
       }
@@ -415,8 +430,9 @@
         lineButtons[recedingIndex]?.classList.remove('is-receding');
         const previous = lineButtons[activeIndex];
         previous?.removeAttribute('aria-current');
-        previous?.classList.toggle('is-receding', !jump && Boolean(previous));
-        recedingIndex = jump ? -1 : activeIndex;
+        const receding = !jump && Boolean(sweeps[activeIndex]);
+        previous?.classList.toggle('is-receding', receding);
+        recedingIndex = receding ? activeIndex : -1;
         activeIndex = index;
         lineButtons[index]?.setAttribute('aria-current', 'true');
       }
@@ -439,7 +455,7 @@
       const receding = sweeps[recedingIndex];
       if (receding) {
         const end = receding.words.at(-1).end;
-        // Allow the final feather to clear an ordinary LRC cue after the next cue starts.
+        // Allow the final feather to clear after the next cue starts.
         if (end > (lines[index]?.time ?? time) || time >= end + SWEEP_TAIL) {
           paintSweep(receding, end + SWEEP_TAIL, 0);
           lineButtons[recedingIndex].classList.remove('is-receding');
@@ -600,22 +616,26 @@
         // An explicit empty cue already gives the end, so keep that timestamp.
         const estimatedEnd = time + LINE_FALLBACK_DURATION;
         const lineEnd = nextLine?.text && nextTime >= estimatedEnd + MIN_INTERLUDE_DURATION ? estimatedEnd : nextTime;
-        // Ordinary LRC apportions the cue by grapheme count, including spaces.
         const segments = words?.map(segment => ({
           ...segment,
           // Some enhanced LRC files omit the final end marker.
           end: segment.end ?? Math.max(segment.start, Math.min(nextTime ?? Infinity, segment.start + 0.8))
-        })) ?? [{ text, start: time, end: lineEnd }];
-        const readable = document.createElement('span');
-        readable.className = 'player-lyric-readable';
-        readable.textContent = text;
-        const visual = document.createElement('span');
-        visual.setAttribute('aria-hidden', 'true');
-        label.append(readable, visual);
-        sweeps[index] = buildSweep(visual, segments);
+        }));
+        if (segments?.length) {
+          const readable = document.createElement('span');
+          readable.className = 'player-lyric-readable';
+          readable.textContent = text;
+          const visual = document.createElement('span');
+          visual.setAttribute('aria-hidden', 'true');
+          label.append(readable, visual);
+          sweeps[index] = buildSweep(visual, segments);
+        } else {
+          label.classList.add('player-lyric-text-untimed');
+          label.textContent = text;
+        }
         const previousCue = scrollCues.at(-1);
         const interludeStart = previousCue?.end;
-        const cue = { index, time, end: segments.at(-1).end, interludeStart };
+        const cue = { index, time, end: segments?.at(-1)?.end ?? lineEnd, interludeStart };
         if (!previousCue || time >= interludeStart + MIN_INTERLUDE_DURATION) {
           cue.note = createInterludeNote();
           button.append(cue.note);

@@ -77,7 +77,7 @@
                   Tất cả bài hát
                 <% } %>
               </h2>
-              <span class="catalog-count-pill"><%= songs.length %> bài hát</span>
+              <span class="catalog-count-pill"><%= songs.length %> <%= q && !songs.length ? 'bài trong thư viện' : 'bài hát' %></span>
             </div>
 
             <div class="catalog-controls-group">
@@ -114,8 +114,23 @@
           </div>
 
           <!-- Empty State -->
+          <% if (q && songs.length === 0) { %>
+            <section class="youtube-results" id="youtubeResults" data-query="<%= q %>"
+                     aria-labelledby="youtubeResultsTitle" hidden>
+              <h3 id="youtubeResultsTitle">Kết quả từ YouTube</h3>
+              <p role="status" id="youtubeResultsStatus"></p>
+              <div class="youtube-video-player" id="youtubePlayer"></div>
+              <ul class="youtube-video-list" id="youtubeVideoList"></ul>
+              <p class="youtube-privacy">
+                Khi tìm bên ngoài thư viện, từ khóa được gửi tới YouTube. Khi mở video, YouTube có thể
+                nhận thông tin thiết bị và hoạt động xem. Khi sử dụng tính năng này, bạn đồng ý với
+                <a href="https://www.youtube.com/t/terms">Điều khoản YouTube</a>.
+                <a href="https://policies.google.com/privacy">Chính sách quyền riêng tư của Google</a>
+              </p>
+            </section>
+          <% } %>
           <% if (songs.length === 0) { %>
-            <div class="empty-catalog-state">
+            <div class="empty-catalog-state" id="localSearchEmpty">
               <div class="empty-illustration">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
                   <circle cx="11" cy="11" r="8"></circle>
@@ -213,6 +228,9 @@
   </script>
   <script src="/js/player.js?v=4.12"></script>
   <script src="/js/playlist.js?v=4.2"></script>
-  <script src="/js/search.js?v=4.0"></script>
+  <script src="/js/search.js?v=4.4"></script>
+  <% if (q && songs.length === 0) { %>
+    <script src="/js/youtube-results.js"></script>
+  <% } %>
 </body>
 </html>
