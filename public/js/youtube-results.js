@@ -11,10 +11,11 @@
     if (!section) return;
 
     const list = document.getElementById('songsContainer');
-    const catalog = document.getElementById('allSongsSection');
+    const catalog = section.closest('.music-catalog-section');
+    const hero = section.closest('main').querySelector('.home-hero-section');
     const cardTemplate = document.getElementById('youtubeSongCard');
     const status = document.getElementById('youtubeResultsStatus');
-    const localEmpty = document.getElementById('localSearchEmpty');
+    const retry = document.getElementById('youtubeResultsRetry');
     const messages = {
       invalid: 'Hãy tìm bằng tên bài hát dài tối đa 160 ký tự.',
       unconfigured: 'Tìm kiếm YouTube chưa được cấu hình.',
@@ -25,6 +26,16 @@
     let loading = false;
     let requestedId;
     let currentVideos = [];
+
+    function showState(state, message = '') {
+      catalog.classList.add('youtube-search-catalog');
+      hero.hidden = true;
+      section.hidden = false;
+      section.dataset.state = state;
+      list.setAttribute('aria-busy', String(state === 'loading'));
+      status.textContent = message;
+      retry.hidden = state !== 'error';
+    }
 
     function videoCard(video) {
       const button = cardTemplate.content.firstElementChild.cloneNode(true);
@@ -65,9 +76,7 @@
         return;
       }
       loading = true;
-      section.hidden = false;
-      status.textContent = 'Đang tìm trên YouTube…';
-      status.hidden = false;
+      showState('loading', 'Đang tìm trên YouTube…');
       try {
         const response = await fetch('/api/youtube-search', {
           method: 'POST',
@@ -77,7 +86,7 @@
         const data = await response.json();
         if (!section.isConnected) return;
         if (data.status !== 'ready') {
-          status.textContent = messages[data.status] || messages.error;
+          showState(data.status === 'error' ? 'error' : 'unavailable', messages[data.status] || messages.error);
           return;
         }
         const videos = currentVideos = data.videos.filter(video => /^[\w-]{11}$/.test(video.id));
@@ -85,18 +94,20 @@
         list.replaceChildren(...cards);
         document.dispatchEvent(new Event('youtube-results-ready'));
         list.setAttribute('aria-labelledby', 'youtubeResultsTitle');
-        catalog.classList.toggle('showing-youtube', videos.length > 0);
-        localEmpty.hidden = videos.length > 0;
-        status.hidden = videos.length > 0;
-        if (!videos.length) status.textContent = 'YouTube chưa trả về video nhạc phù hợp có thể nhúng.';
-        showResults(requestedId);
+        if (videos.length) {
+          showState('ready');
+          showResults(requestedId);
+        } else {
+          showState('empty', 'Không tìm thấy video nhạc phù hợp trên YouTube.');
+        }
       } catch {
-        status.textContent = messages.error;
+        if (section.isConnected) showState('error', messages.error);
       } finally {
         loading = false;
-        requestedId = undefined;
+        if (section.dataset.state !== 'error') requestedId = undefined;
       }
     };
+    retry.addEventListener('click', () => window.loadYouTubeResults?.(requestedId));
   }
 
   window.initYouTubeResults = initYouTubeResults;

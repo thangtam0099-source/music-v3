@@ -301,16 +301,18 @@
     }
   };
 
-  // Consume the keyboard request after navigation, including when local results exist.
+  // Consume the search request after navigation, including when local results exist.
   try {
     const pending = sessionStorage.getItem('tam-music-youtube-search');
     sessionStorage.removeItem('tam-music-youtube-search');
     const request = pending && JSON.parse(pending);
     if (request?.query && document.getElementById('youtubeResults')?.dataset.query === request.query) {
-      document.addEventListener('DOMContentLoaded', () => window.loadYouTubeResults?.(request.videoId), { once: true });
+      window.loadYouTubeResults?.(request.videoId);
     }
   } catch {
     // An Enter press on the empty results page can still search without storage.
+  } finally {
+    document.documentElement.classList.remove('youtube-search-pending');
   }
 
 })();

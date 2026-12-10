@@ -876,7 +876,8 @@ h1, h2, h3, h4, h5 {
   font-size: 0.88rem;
 }
 
-.youtube-results:not([hidden]) {
+.youtube-results:not([hidden]),
+.youtube-search-pending .youtube-results[data-state="idle"] {
   display: grid;
   gap: 12px;
   margin-bottom: 12px;
@@ -884,7 +885,76 @@ h1, h2, h3, h4, h5 {
 
 .youtube-results h3 { scroll-margin-top: 100px; }
 
-.showing-youtube :is(.catalog-count-pill, .sort-selector-group) { display: none; }
+.youtube-search-pending :is(.home-hero-section, #localSearchEmpty, .catalog-count-pill, .sort-selector-group),
+.youtube-search-catalog :is(#localSearchEmpty, .catalog-count-pill, .sort-selector-group),
+.youtube-results[data-state="ready"] .youtube-results-status,
+.youtube-results-retry[hidden] { display: none; }
+
+.youtube-results-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-secondary);
+  font-size: .9rem;
+}
+
+.youtube-results-retry { justify-self: start; }
+.youtube-results-skeleton, .youtube-search-spinner { display: none; }
+
+:is(.youtube-search-pending .youtube-results, .youtube-results[data-state="loading"]) .youtube-results-skeleton {
+  display: grid;
+  gap: 6px;
+}
+
+:is(.youtube-search-pending .youtube-results, .youtube-results[data-state="loading"]) .youtube-search-spinner {
+  display: block;
+  width: 15px;
+  height: 15px;
+  flex: none;
+  border: 2px solid var(--border-medium);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: youtube-search-spin .8s linear infinite;
+}
+
+.youtube-results-skeleton .youtube-skeleton-row {
+  flex-direction: row;
+  align-items: center;
+  min-height: 62px;
+  gap: 14px;
+  padding: 8px 14px;
+  pointer-events: none;
+}
+
+.youtube-skeleton-art,
+.youtube-skeleton-details > span {
+  display: block;
+  background: var(--bg-surface-elevated);
+  border-radius: var(--radius-sm);
+}
+
+.youtube-skeleton-art {
+  width: 44px;
+  height: 44px;
+  flex: none;
+}
+
+.youtube-skeleton-details {
+  display: grid;
+  gap: 8px;
+  width: min(66%, 22rem);
+}
+
+.youtube-skeleton-details > span { height: 9px; }
+.youtube-skeleton-details > span:last-child { width: 42%; }
+.youtube-skeleton-row:nth-child(2) .youtube-skeleton-details { width: min(55%, 18rem); }
+.youtube-skeleton-row:nth-child(3) .youtube-skeleton-details { width: min(60%, 20rem); }
+
+@keyframes youtube-search-spin { to { transform: rotate(1turn); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .youtube-search-spinner { animation: none !important; }
+}
 
 .empty-catalog-state[hidden] { display: none; }
 

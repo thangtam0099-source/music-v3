@@ -3,6 +3,16 @@
 <head>
   <%- include('partials/head') %>
   <title>Tâm Music — Nghe nhạc trực tuyến đỉnh cao</title>
+  <% if (q && songs.length === 0) { %>
+    <script data-query="<%= q %>">
+      try {
+        const pending = JSON.parse(sessionStorage.getItem('tam-music-youtube-search'));
+        if (pending?.query === document.currentScript.dataset.query) {
+          document.documentElement.classList.add('youtube-search-pending');
+        }
+      } catch {}
+    </script>
+  <% } %>
 </head>
 <body class="app-body" <% if (settings && settings.background) { %> style="--custom-bg: url('<%= settings.background %>');" <% } %>>
 
@@ -115,10 +125,22 @@
 
           <!-- Empty State -->
           <% if (q && songs.length === 0) { %>
-            <section class="youtube-results" id="youtubeResults" data-query="<%= q %>"
+            <section class="youtube-results" id="youtubeResults" data-query="<%= q %>" data-state="idle"
                      aria-labelledby="youtubeResultsTitle" hidden>
-              <h3 id="youtubeResultsTitle">Kết quả từ YouTube</h3>
-              <p role="status" id="youtubeResultsStatus"></p>
+              <h3 id="youtubeResultsTitle">YouTube</h3>
+              <div class="youtube-results-status">
+                <span class="youtube-search-spinner" aria-hidden="true"></span>
+                <p role="status" id="youtubeResultsStatus">Đang tìm trên YouTube…</p>
+              </div>
+              <div class="youtube-results-skeleton" aria-hidden="true">
+                <% for (let row = 0; row < 3; row++) { %>
+                  <div class="song-card youtube-skeleton-row">
+                    <span class="youtube-skeleton-art"></span>
+                    <span class="youtube-skeleton-details"><span></span><span></span></span>
+                  </div>
+                <% } %>
+              </div>
+              <button type="button" class="btn btn-sm btn-ghost youtube-results-retry" id="youtubeResultsRetry" hidden>Thử lại</button>
               <template id="youtubeSongCard">
                 <button type="button" class="song-card youtube-song-card" aria-controls="nowPlayingYouTube" aria-pressed="false">
                   <span class="song-card-media">
@@ -236,6 +258,6 @@
   </script>
   <script src="/js/player.js?v=4.14"></script>
   <script src="/js/playlist.js?v=4.2"></script>
-  <script src="/js/search.js?v=4.5"></script>
+  <script src="/js/search.js?v=4.6"></script>
 </body>
 </html>
