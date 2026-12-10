@@ -119,9 +119,8 @@
                      aria-labelledby="youtubeResultsTitle" hidden>
               <h3 id="youtubeResultsTitle">Kết quả từ YouTube</h3>
               <p role="status" id="youtubeResultsStatus"></p>
-              <div class="youtube-video-player" id="youtubePlayer"></div>
               <template id="youtubeSongCard">
-                <button type="button" class="song-card youtube-song-card" aria-controls="youtubePlayer" aria-pressed="false">
+                <button type="button" class="song-card youtube-song-card" aria-controls="nowPlayingYouTube" aria-pressed="false">
                   <span class="song-card-media">
                     <span class="song-card-placeholder" aria-hidden="true">🎵</span>
                   </span>
@@ -235,11 +234,8 @@
       hotLabel: s.hot_label || 'HOT'
     }))) %>;
   </script>
-  <script src="/js/player.js?v=4.12"></script>
+  <script src="/js/player.js?v=4.14"></script>
   <script src="/js/playlist.js?v=4.2"></script>
   <script src="/js/search.js?v=4.5"></script>
-  <% if (q && songs.length === 0) { %>
-    <script src="/js/youtube-results.js?v=2"></script>
-  <% } %>
 </body>
 </html>

@@ -53,6 +53,12 @@
   const nowPlayingBackdrop = document.getElementById('nowPlayingBackdrop');
   const modalLikeBtn = document.getElementById('modalLikeBtn');
   const modalPlayPauseBtn = document.getElementById('modalPlayPauseBtn');
+  const sourceLabel = document.getElementById('nowPlayingSourceLabel');
+  const youtubeSection = document.getElementById('nowPlayingYouTube');
+  const youtubeToggle = document.getElementById('nowPlayingVideoToggle');
+  const libraryActions = document.querySelectorAll(
+    '#playerLikeBtn, #playerAddPlBtn, #modalLikeBtn, #playerLyricsToggle, #nowPlayingModal .add-btn'
+  );
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   let requestedArtwork;
   let artworkRequest;
@@ -68,7 +74,41 @@
   let previousVolume = 1;
   let isMuted = false;
   let currentTrackData = null;
+  let youtubeQueue = [];
+  let youtubeVisible = false;
+  let youtubeBuffering = false;
   let pageRequest;
+  const isYouTube = () => currentTrackData?.source === 'youtube';
+  const playbackList = () => isYouTube() ? youtubeQueue : window.SONGS || [];
+  const youtube = window.createYouTubePlayer(document.getElementById('nowPlayingYouTubeFrame'), {
+    canPlay: () => youtubeVisible && !document.hidden,
+    progress(position, volume, muted) {
+      updateProgressUI(position.time, position.duration);
+      if (!Number.isFinite(volume)) return;
+      volume = Math.max(0, Math.min(1, volume));
+      if (volume > 0) previousVolume = volume;
+      const nextVolume = muted ? 0 : volume;
+      if (audio.volume === nextVolume && isMuted === muted) return;
+      isMuted = muted;
+      audio.volume = nextVolume;
+      updateVolumeUI(nextVolume);
+    },
+    state(playing, buffering) {
+      isPlaying = playing;
+      youtubeBuffering = buffering;
+      updatePlayIcons();
+    },
+    ended() {
+      if (!youtubeVisible) return;
+      if (repeatMode === 1) {
+        youtube.seek(0);
+        youtube.play();
+      } else if (currentIdx < youtubeQueue.length - 1) {
+        nextSong();
+      }
+    },
+    notice: message => showToast(message)
+  });
   const lyrics = window.createPlayerLyrics?.(nowPlayingModal, audio, time => {
     if (!Number.isFinite(audio.duration) || audio.duration <= 0 || time >= audio.duration) return;
     seekTo(time / audio.duration * 100);
@@ -154,7 +194,7 @@
   window.toggleCardLike = toggleCardLike;
 
   function toggleCurrentSongLike() {
-    if (!currentTrackData) return;
+    if (!currentTrackData || isYouTube()) return;
     const id = Number(currentTrackData.id);
     if (likedSongIds.has(id)) {
       likedSongIds.delete(id);
@@ -240,8 +280,8 @@
 
   function syncPagePlayback() {
     const songs = window.SONGS || [];
-    currentIdx = currentTrackData ? songs.findIndex(song => Number(song.id) === Number(currentTrackData.id)) : -1;
-    syncActiveCards(currentIdx);
+    if (!isYouTube()) currentIdx = currentTrackData ? songs.findIndex(song => Number(song.id) === Number(currentTrackData.id)) : -1;
+    syncActiveCards(isYouTube() ? -1 : currentIdx);
     if (document.getElementById('queueDrawer')?.classList.contains('open')) updateQueueDrawer();
   }
 
@@ -250,10 +290,18 @@
     const songList = window.SONGS || [];
     if (!songList.length || idx < 0 || idx >= songList.length) return;
 
+    const switchingSource = isYouTube();
+    if (switchingSource) {
+      youtube.stop();
+      youtubeQueue = [];
+      youtubeVisible = false;
+      youtubeBuffering = false;
+      isPlaying = false;
+      updateProgressUI(0, 0);
+    }
     currentIdx = idx;
     const song = songList[idx];
     currentTrackData = song;
-    document.body.classList.add('has-current-track');
 
     // Load audio source
     if (audio.src !== song.src) {
@@ -261,33 +309,135 @@
       audio.load();
     }
     lyrics?.trackChanged(song.id);
+    if (switchingSource && nowPlayingModal.classList.contains('open')) lyrics?.open();
 
     audio.play().then(() => {
+      if (currentTrackData !== song) return;
       isPlaying = true;
       updatePlayIcons();
     }).catch(err => {
+      if (currentTrackData !== song) return;
       console.warn('[Audio] Autoplay blocked or load failed:', err);
       isPlaying = false;
       updatePlayIcons();
     });
 
-    // Update Player Bar visibility
+    syncCurrentTrack();
+  }
+  window.playSong = playSong;
+
+  function syncCurrentTrack() {
+    const song = currentTrackData;
     if (playerBar) playerBar.classList.add('visible');
     if (mobileMiniPlayer) mobileMiniPlayer.classList.add('visible');
-
-    // Update Metadata
+    document.body.classList.add('has-current-track');
+    for (const action of libraryActions) action.hidden = isYouTube();
+    sourceLabel.textContent = isYouTube() ? 'YouTube' : 'Tâm Music';
+    syncYouTubeSurface();
     updatePlayerMeta(song);
     updateCover(song.image);
-    syncActiveCards(idx);
+    updatePlayIcons();
     syncLikeButtons();
     updateMediaSession(song);
     updateQueueDrawer();
 
     document.title = `▶ ${song.title} — ${song.artist} | Tâm Music`;
   }
-  window.playSong = playSong;
+
+  function syncYouTubeSurface() {
+    const external = isYouTube();
+    const visible = external && youtubeVisible;
+    const expanded = nowPlayingModal.classList.contains('open');
+    const docked = visible && !expanded;
+    nowPlayingModal.classList.toggle('shows-youtube', visible);
+    nowPlayingModal.classList.toggle('youtube-docked', docked);
+    nowPlayingModal.classList.toggle('youtube-track', external);
+    nowPlayingModal.setAttribute('role', docked ? 'region' : 'dialog');
+    if (docked) nowPlayingModal.removeAttribute('aria-modal');
+    else nowPlayingModal.setAttribute('aria-modal', 'true');
+    youtubeSection.hidden = !visible;
+    youtubeToggle.hidden = !external;
+    youtubeToggle.querySelector('span').textContent = visible ? 'Thu nhỏ video' : 'Bật video';
+  }
+
+  function setYouTubeVisible(visible) {
+    youtubeVisible = visible;
+    if (!visible) pauseYouTube();
+    syncYouTubeSurface();
+  }
+
+  function pauseYouTube() {
+    youtube.pause();
+    youtubeBuffering = false;
+    isPlaying = false;
+    updatePlayIcons();
+  }
+
+  function playYouTubeIndex(idx) {
+    const song = youtubeQueue[idx];
+    if (!song) return;
+    currentTrackData = song;
+    currentIdx = idx;
+    audio.pause();
+    lyrics?.close();
+    lyrics?.trackChanged(null);
+    youtubeVisible = true;
+    youtubeBuffering = true;
+    isPlaying = false;
+    updateProgressUI(0, 0);
+    syncCurrentTrack();
+    youtube.setVolume(audio.volume, isMuted);
+    youtube.load(song, true);
+  }
+
+  window.playYouTubeSong = (videoId, videos) => {
+    if (isYouTube() && currentTrackData.id === videoId && youtube.hasVideo()) {
+      setYouTubeVisible(true);
+      youtube.play();
+      return;
+    }
+    youtubeQueue = videos.map(video => ({
+      id: video.id,
+      title: video.title,
+      artist: video.channel,
+      image: video.thumbnail?.startsWith('https://i.ytimg.com/') ? video.thumbnail : '',
+      source: 'youtube'
+    }));
+    playYouTubeIndex(youtubeQueue.findIndex(video => video.id === videoId));
+  };
+
+  window.toggleNowPlayingVideo = () => {
+    if (!isYouTube() || !nowPlayingModal.classList.contains('open')) return;
+    if (youtubeVisible) {
+      closeNowPlayingModal();
+      return;
+    }
+    setYouTubeVisible(true);
+    if (!youtube.hasVideo()) youtube.load(currentTrackData, false);
+  };
+
+  window.hideDockedYouTubeVideo = () => {
+    if (!nowPlayingModal.classList.contains('youtube-docked')) return;
+    setYouTubeVisible(false);
+    const trigger = mobileMiniPlayer.getClientRects().length ? mobileMiniPlayer : playerTitle;
+    trigger?.focus({ preventScroll: true });
+  };
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && isYouTube()) pauseYouTube();
+  });
+  document.addEventListener('youtube-results-ready', updatePlayIcons);
 
   function togglePlay() {
+    if (isYouTube()) {
+      if (isPlaying || youtubeBuffering) pauseYouTube();
+      else {
+        setYouTubeVisible(true);
+        if (youtube.hasVideo()) youtube.play();
+        else youtube.load(currentTrackData, true);
+      }
+      return;
+    }
     const songList = window.SONGS || [];
     if (!currentTrackData && songList.length > 0) {
       playSong(0);
@@ -300,7 +450,9 @@
     }
 
     if (audio.paused) {
+      const song = currentTrackData;
       audio.play().then(() => {
+        if (currentTrackData !== song) return;
         isPlaying = true;
         updatePlayIcons();
       }).catch(e => console.warn(e));
@@ -313,22 +465,23 @@
   window.togglePlay = togglePlay;
 
   function prevSong() {
-    const songList = window.SONGS || [];
+    const songList = playbackList();
     if (!songList.length) return;
 
     // If played more than 3 seconds, restart current track
-    if (audio.currentTime > 3) {
-      audio.currentTime = 0;
+    if ((isYouTube() ? youtube.read().time : audio.currentTime) > 3) {
+      seekTo(0);
       return;
     }
 
     const nextIdx = currentIdx <= 0 ? songList.length - 1 : currentIdx - 1;
-    playSong(nextIdx);
+    if (isYouTube()) playYouTubeIndex(nextIdx);
+    else playSong(nextIdx);
   }
   window.prevSong = prevSong;
 
   function nextSong() {
-    const songList = window.SONGS || [];
+    const songList = playbackList();
     if (!songList.length) return;
 
     let nextIdx = 0;
@@ -341,7 +494,8 @@
       nextIdx = (currentIdx + 1) % songList.length;
     }
 
-    playSong(nextIdx);
+    if (isYouTube()) playYouTubeIndex(nextIdx);
+    else playSong(nextIdx);
   }
   window.nextSong = nextSong;
 
@@ -369,6 +523,14 @@
   window.shufflePlay = shufflePlay;
 
   function seekTo(val) {
+    if (isYouTube()) {
+      const { duration } = youtube.read();
+      if (!duration) return;
+      const time = Number(val) * duration / 100;
+      youtube.seek(time);
+      updateProgressUI(time, duration);
+      return;
+    }
     if (!audio.duration) return;
     const time = (val / 100) * audio.duration;
     audio.currentTime = time;
@@ -379,10 +541,9 @@
   function setVolume(val) {
     const num = Math.max(0, Math.min(1, parseFloat(val)));
     audio.volume = num;
-    if (num > 0) {
-      isMuted = false;
-      previousVolume = num;
-    }
+    isMuted = num === 0;
+    if (num > 0) previousVolume = num;
+    if (isYouTube()) youtube.setVolume(num, isMuted);
     updateVolumeUI(num);
   }
   window.setVolume = setVolume;
@@ -396,6 +557,7 @@
       isMuted = true;
       audio.volume = 0;
     }
+    if (isYouTube()) youtube.setVolume(audio.volume, isMuted);
     updateVolumeUI(audio.volume);
   }
   window.toggleMute = toggleMute;
@@ -442,22 +604,28 @@
 
   // ── UI SYNCHRONIZATION HELPERS ──────────────────────────────────
   function updatePlayIcons() {
-    const icon = isPlaying ? SVG_PAUSE : SVG_PLAY;
+    const pause = isPlaying || youtubeBuffering;
+    const icon = pause ? SVG_PAUSE : SVG_PLAY;
     queueCurrentTrack?.classList.toggle('is-playing', isPlaying && !!currentTrackData);
 
     if (playIcon) playIcon.innerHTML = icon;
     if (miniPlayIcon) miniPlayIcon.innerHTML = icon;
     if (modalPlayIcon) modalPlayIcon.innerHTML = icon;
-    if (modalPlayPauseBtn) {
-      modalPlayPauseBtn.setAttribute('aria-label', isPlaying ? 'Tạm dừng' : 'Phát nhạc');
+    for (const button of [playPauseBtn, modalPlayPauseBtn, document.getElementById('miniPlayPauseBtn')]) {
+      button?.setAttribute('aria-label', pause ? 'Tạm dừng' : 'Phát nhạc');
     }
 
     // List and Grid Card icons
     document.querySelectorAll('.song-interactive-card, .track-list-row').forEach(card => {
       const cardIdx = Number(card.dataset.idx);
-      const isCurrent = cardIdx === currentIdx;
+      const isCurrent = !isYouTube() && cardIdx === currentIdx;
       card.classList.toggle('is-playing', isCurrent && isPlaying);
       card.classList.toggle('active', isCurrent);
+    });
+    document.querySelectorAll('.youtube-song-card').forEach(card => {
+      const selected = isYouTube() && card.dataset.youtubeId === currentTrackData.id;
+      card.classList.toggle('active', selected);
+      card.setAttribute('aria-pressed', String(selected));
     });
   }
 
@@ -505,12 +673,16 @@
   }
 
   function updateCover(imgSrc) {
-    const markup = imgSrc
-      ? `<img class="player-cover-img" src="${imgSrc}" alt="Ảnh bài hát">`
-      : `<div class="player-cover-placeholder">🎵</div>`;
-
-    if (playerCoverWrap) playerCoverWrap.innerHTML = markup;
-    if (miniPlayerCover) miniPlayerCover.innerHTML = markup;
+    const cover = document.createElement(imgSrc ? 'img' : 'div');
+    cover.className = imgSrc ? 'player-cover-img' : 'player-cover-placeholder';
+    if (imgSrc) {
+      cover.src = imgSrc;
+      cover.alt = 'Ảnh bài hát';
+    } else {
+      cover.textContent = '🎵';
+    }
+    playerCoverWrap?.replaceChildren(cover);
+    miniPlayerCover?.replaceChildren(cover.cloneNode());
 
     updateTrackArtwork(imgSrc);
   }
@@ -734,24 +906,30 @@
 
   if ('mediaSession' in navigator) {
     try {
-      navigator.mediaSession.setActionHandler('play', () => togglePlay());
-      navigator.mediaSession.setActionHandler('pause', () => togglePlay());
+      navigator.mediaSession.setActionHandler('play', () => {
+        if (!isPlaying && !youtubeBuffering && (!isYouTube() || !document.hidden)) togglePlay();
+      });
+      navigator.mediaSession.setActionHandler('pause', () => {
+        if (isYouTube()) pauseYouTube();
+        else audio.pause();
+      });
       navigator.mediaSession.setActionHandler('previoustrack', () => prevSong());
       navigator.mediaSession.setActionHandler('nexttrack', () => nextSong());
       navigator.mediaSession.setActionHandler('seekto', details => {
-        if (details.seekTime != null && audio.duration) {
-          audio.currentTime = details.seekTime;
-        }
+        const duration = isYouTube() ? youtube.read().duration : audio.duration;
+        if (details.seekTime != null && duration) seekTo(details.seekTime / duration * 100);
       });
     } catch (e) {}
   }
 
   // ── AUDIO ELEMENT EVENTS ───────────────────────────────────────
   audio.addEventListener('timeupdate', () => {
+    if (isYouTube()) return;
     updateProgressUI(audio.currentTime, audio.duration);
   });
 
   audio.addEventListener('loadedmetadata', () => {
+    if (isYouTube()) return;
     updateProgressUI(0, audio.duration);
     if ('mediaSession' in navigator && audio.duration) {
       try {
@@ -765,18 +943,24 @@
   });
 
   audio.addEventListener('play', () => {
+    if (isYouTube()) {
+      audio.pause();
+      return;
+    }
     isPlaying = true;
     updatePlayIcons();
     if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing';
   });
 
   audio.addEventListener('pause', () => {
+    if (isYouTube()) return;
     isPlaying = false;
     updatePlayIcons();
     if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused';
   });
 
   audio.addEventListener('ended', () => {
+    if (isYouTube()) return;
     if (repeatMode === 1) {
       // Lặp lại bài hát hiện tại
       audio.currentTime = 0;
@@ -794,9 +978,11 @@
   });
 
   audio.addEventListener('error', e => {
+    if (isYouTube()) return;
     console.warn('[Audio] Source playback error:', e);
     showToast('⚠️ Không thể phát file nhạc này. Đang chuyển bài tiếp theo...', true);
-    setTimeout(() => nextSong(), 1500);
+    const song = currentTrackData;
+    setTimeout(() => { if (currentTrackData === song) nextSong(); }, 1500);
   });
 
   // ── MODAL & DRAWERS CONTROLS ───────────────────────────────────
@@ -805,7 +991,8 @@
     nowPlayingTrigger = document.activeElement;
     nowPlayingModal.classList.add('open');
     document.body.classList.add('modal-open');
-    lyrics?.open();
+    if (isYouTube()) syncYouTubeSurface();
+    else lyrics?.open();
     nowPlayingModal.querySelector('.now-playing-dismiss-btn').focus({ preventScroll: true });
   }
   window.openNowPlayingModal = openNowPlayingModal;
@@ -814,6 +1001,7 @@
     if (!nowPlayingModal?.classList.contains('open')) return;
     lyrics?.close();
     nowPlayingModal.classList.remove('open');
+    if (isYouTube()) syncYouTubeSurface();
     document.body.classList.remove('modal-open');
     window.closePlaylistPopup?.();
     nowPlayingTrigger?.focus({ preventScroll: true });
@@ -822,6 +1010,7 @@
   window.closeNowPlayingModal = closeNowPlayingModal;
 
   window.openNowPlayingPlaylist = function (trigger) {
+    if (isYouTube()) return;
     window.openAddToPlaylistFromPlayer?.(trigger, currentTrackData);
   };
 
@@ -832,7 +1021,12 @@
     if (drawer) {
       const isOpen = drawer.classList.toggle('open');
       if (backdrop) backdrop.classList.toggle('open', isOpen);
-      if (isOpen) updateQueueDrawer();
+      if (isOpen) {
+        if (isYouTube() && (!nowPlayingModal.classList.contains('open') || matchMedia('(max-width: 768px)').matches)) {
+          pauseYouTube();
+        }
+        updateQueueDrawer();
+      }
     }
   }
   window.toggleQueueDrawer = toggleQueueDrawer;
@@ -851,7 +1045,7 @@
   window.closeAllDrawers = closeAllDrawers;
 
   function updateQueueDrawer() {
-    const list = window.SONGS || [];
+    const list = playbackList();
     const container = document.getElementById('queueListContainer');
     const countEl = document.getElementById('queueCount');
     const currTitle = document.getElementById('queueCurrentTitle');
@@ -872,6 +1066,32 @@
 
     if (!list.length) {
       container.innerHTML = '<div class="queue-empty">Danh sách phát trống</div>';
+      return;
+    }
+
+    if (isYouTube()) {
+      container.replaceChildren(...list.map((song, idx) => {
+        const row = document.createElement('button');
+        row.type = 'button';
+        row.className = idx === currentIdx ? 'queue-item-row active' : 'queue-item-row';
+        // The structure mirrors library queue entries. External metadata stays text.
+        row.innerHTML = '<span class="queue-item-num"></span><span class="queue-item-art"></span><span class="queue-item-details"><span class="queue-item-title"></span><span class="queue-item-artist"></span></span>';
+        row.querySelector('.queue-item-num').textContent = idx + 1;
+        const art = row.querySelector('.queue-item-art');
+        if (song.image) {
+          const image = document.createElement('img');
+          image.src = song.image;
+          image.alt = '';
+          art.append(image);
+        } else art.textContent = '🎵';
+        row.querySelector('.queue-item-title').textContent = song.title;
+        row.querySelector('.queue-item-artist').textContent = song.artist || 'YouTube';
+        row.onclick = () => {
+          closeQueueDrawer();
+          playYouTubeIndex(idx);
+        };
+        return row;
+      }));
       return;
     }
 
@@ -992,6 +1212,7 @@
 
       if (newMain && currentMain) {
         currentMain.innerHTML = newMain.innerHTML;
+        window.initYouTubeResults?.();
         document.title = doc.title;
 
         if (!renderFavorites()) {
