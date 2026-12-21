@@ -55,6 +55,7 @@ app.use((req, res, next) => {
   dbReady.then(() => next()).catch(next);
 });
 
+app.use('/api/youtube-audio', require('./routes/youtube-audio'));
 app.use('/',          require('./routes/auth'));
 app.use('/',          require('./routes/guest'));
 app.use('/admin',     require('./routes/admin'));

@@ -7,3 +7,5 @@ uploads/images/*
 !uploads/images/.gitkeep
 *.log
 sessions/
+
+.bin/

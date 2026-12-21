@@ -4,7 +4,9 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "dev": "nodemon server.js"
+    "dev": "nodemon server.js",
+    "setup:yt-dlp": "node scripts/setup-yt-dlp.js",
+    "postinstall": "node scripts/setup-yt-dlp.js --vercel"
   },
   "dependencies": {
     "@libsql/client": "^0.14.0",

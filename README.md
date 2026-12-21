@@ -145,3 +145,25 @@ music-player/
 - Xóa bài hát sẽ xóa luôn file mp3 và ảnh trên disk
 - Dùng `npm run dev` để chạy với nodemon (tự reload khi sửa code)
 "# music-v3" 
+
+## Phát âm thanh YouTube
+
+Player dùng thẻ `audio` toàn cục cho nhạc thư viện và stream YouTube. Khi không lấy hoặc phát được stream, player mở YouTube IFrame và hiện thông báo. Nút video cho phép chuyển giữa hai chế độ.
+
+### Chạy local
+
+Cài yt-dlp và Node.js theo hướng dẫn [yt-dlp](https://github.com/yt-dlp/yt-dlp#installation). Đảm bảo lệnh `yt-dlp --version` hoạt động trong terminal chạy server. Nếu cần, đặt `YT_DLP_PATH` trong `.env` thành đường dẫn tuyệt đối tới executable. Bản Python cần gói `yt-dlp[default]` để có thành phần EJS và Node.js trong PATH.
+
+```sh
+npm install
+npm start
+node --test tests/youtube-audio.test.js
+```
+
+### Vercel
+
+Khi `VERCEL=1`, bước postinstall tải bản Linux x64 của yt-dlp vào `.bin`, kiểm tra SHA-256 và đóng gói cùng function. Build cần truy cập GitHub và cho phép chạy lifecycle scripts của npm. Nếu môi trường triển khai không hỗ trợ executable hoặc YouTube từ chối request, player sẽ dùng IFrame. Theo dõi giới hạn thời gian chạy và lưu lượng của Vercel vì stream đi qua function.
+
+API nhận `POST /api/youtube-audio/resolve` với JSON `{"videoId":"..."}` hoặc `{"url":"..."}`. Kết quả chứa đường dẫn stream cùng origin hỗ trợ HTTP Range. Link nguồn được cache tối đa 3 phút trên từng instance và làm mới khi hết hạn hoặc bị từ chối.
+
+Trình duyệt và hệ điều hành quyết định khả năng phát nền, đặc biệt khi khóa màn hình hoặc tiết kiệm pin. IFrame fallback có thể bị dừng ở nền. Chỉ sử dụng với nội dung bạn có quyền phát và phù hợp điều khoản của YouTube.
