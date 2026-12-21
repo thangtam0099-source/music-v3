@@ -12,8 +12,27 @@ const allowedOrigins = new Set([
 ]);
 const idPattern = /^[A-Za-z0-9_-]{11}$/;
 const format = 'bestaudio[ext=m4a]/bestaudio[ext=webm]';
-const common = ['--no-playlist', '--no-warnings', '--no-progress', '--no-config',
+const common = ['--no-playlist', '--no-progress', '--no-config',
   '--js-runtimes', 'node'];
+
+function streamError(code) {
+  return Object.assign(new Error(code), { streamCode: code });
+}
+
+function classifyDlp(stderr, timedOut) {
+  if (timedOut) return 'extractor_timeout';
+  if (/sign in to confirm|not a bot|sign in to watch|login required/i.test(stderr)) return 'youtube_signin_required';
+  if (/429|too many requests|rate.limit/i.test(stderr)) return 'youtube_rate_limited';
+  if (/requested format is not available|no video formats/i.test(stderr)) return 'audio_format_unavailable';
+  if (/javascript runtime|js runtime|challenge|ejs/i.test(stderr)) return 'extractor_runtime_error';
+  return 'extractor_failed';
+}
+
+function logFailure(code, detail = '') {
+  // Keep diagnostics useful without logging signed URLs.
+  const safe = detail.replace(/https?:\/\/\S+/gi, '[url]').replace(/[\x00-\x1f]/g, ' ').slice(-1200);
+  console.warn('[stream]', code, safe);
+}
 
 function originAllowed(origin) {
   return allowedOrigins.has(origin) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
@@ -36,7 +55,7 @@ router.use('/api/stream', (req, res, next) => {
 });
 
 function startDlp(args) {
-  if (activeProcesses >= 8) throw new Error('stream_busy');
+  if (activeProcesses >= 8) throw streamError('stream_busy');
   const child = spawn(process.env.YT_DLP_PATH || 'yt-dlp', [...common, ...args], {
     stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true
   });
@@ -53,8 +72,10 @@ function resolveAudio(id, signal) {
       'https://www.youtube.com/watch?v=' + id]);
     const chunks = [];
     let size = 0;
+    let stderr = '';
+    let timedOut = false;
     const stop = () => child.kill();
-    const timer = setTimeout(stop, 25000);
+    const timer = setTimeout(() => { timedOut = true; stop(); }, 45000);
     signal.addEventListener('abort', stop, { once: true });
     if (signal.aborted) stop();
     child.stdout.on('data', chunk => {
@@ -62,13 +83,23 @@ function resolveAudio(id, signal) {
       if (size > 8 * 1024 * 1024) stop();
       else chunks.push(chunk);
     });
-    child.stderr.resume();
-    child.on('error', reject);
+    child.stderr.on('data', chunk => { stderr = (stderr + chunk.toString()).slice(-8192); });
+    child.on('error', error => {
+      clearTimeout(timer);
+      const code = error.code === 'ENOENT' ? 'yt_dlp_missing' : 'extractor_start_failed';
+      logFailure(code);
+      reject(streamError(code));
+    });
     child.on('close', code => {
       clearTimeout(timer);
       signal.removeEventListener('abort', stop);
+      if (signal.aborted) return reject(streamError('client_disconnected'));
+      if (code !== 0 || timedOut || size > 8 * 1024 * 1024) {
+        const reason = classifyDlp(stderr, timedOut);
+        logFailure(reason, stderr);
+        return reject(streamError(reason));
+      }
       try {
-        if (code !== 0 || signal.aborted || size > 8 * 1024 * 1024) throw new Error();
         const info = JSON.parse(Buffer.concat(chunks).toString());
         const url = new URL(info.url);
         if (url.protocol !== 'https:' || !url.hostname.endsWith('.googlevideo.com') ||
@@ -81,7 +112,10 @@ function resolveAudio(id, signal) {
         cache.set(id, entry);
         if (cache.size > 100) cache.delete(cache.keys().next().value);
         resolve(entry);
-      } catch { reject(new Error('audio_unavailable')); }
+      } catch {
+        logFailure('invalid_stream_metadata', stderr);
+        reject(streamError('invalid_stream_metadata'));
+      }
     });
   });
 }
@@ -93,7 +127,8 @@ function pipeDownload(id, entry, res, signal) {
   signal.addEventListener('abort', stop, { once: true });
   if (signal.aborted) stop();
   const timer = setTimeout(stop, 30000);
-  child.stderr.resume();
+  let stderr = '';
+  child.stderr.on('data', chunk => { stderr = (stderr + chunk.toString()).slice(-8192); });
   child.stdout.once('data', () => clearTimeout(timer));
   child.on('error', () => {
     if (!res.headersSent && !res.destroyed) res.status(503).json({ error: 'yt_dlp_failed' });
@@ -109,6 +144,7 @@ function pipeDownload(id, entry, res, signal) {
     clearTimeout(timer);
     signal.removeEventListener('abort', stop);
     if (res.destroyed || res.writableEnded) return;
+    if (code !== 0) logFailure(classifyDlp(stderr, false), stderr);
     if (code === 0 && res.headersSent) res.end();
     else if (!res.headersSent) res.status(503).json({ error: 'yt_dlp_failed' });
     else res.destroy();
@@ -152,6 +188,7 @@ router.get('/api/stream', async (req, res) => {
       return res.status(416).end();
     }
     if (!upstream.ok || !upstream.body) {
+      logFailure('cdn_http_' + upstream.status);
       await upstream.body?.cancel();
       return res.status(503).json({ error: 'stream_unavailable' });
     }
@@ -161,8 +198,8 @@ router.get('/api/stream', async (req, res) => {
       if (upstream.headers.has(name)) res.set(name, upstream.headers.get(name));
     }
     await pipeline(Readable.fromWeb(upstream.body), res);
-  } catch {
-    if (!res.headersSent && !res.destroyed) res.status(503).json({ error: 'audio_unavailable' });
+  } catch (error) {
+    if (!res.headersSent && !res.destroyed) res.status(503).json({ error: error.streamCode || 'audio_unavailable' });
     else if (!res.destroyed) res.destroy();
   }
 });
