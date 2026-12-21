@@ -8,6 +8,8 @@ const fs      = require('fs');
 const app  = express();
 const PORT = process.env.PORT || 3000;
 const secureSessionCookie = process.env.COOKIE_SECURE === 'true';
+const streamBackend = process.env.STREAM_BACKEND_URL
+  ? new URL(process.env.STREAM_BACKEND_URL).origin : '';
 
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
@@ -23,12 +25,16 @@ app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
 
 app.use((req, res, next) => {
+  res.locals.streamBackend = streamBackend;
   const protocol = process.env.VERCEL === '1' ? 'https' : req.protocol;
   const siteUrl = new URL(process.env.PUBLIC_SITE_URL || `${protocol}://${req.get('host')}`);
   res.locals.shareUrl = siteUrl.origin + req.path;
   res.locals.shareImage = new URL('/images/tam-music-share.png', siteUrl).href;
   next();
 });
+
+// Render hosts streaming in production. Local development can run it here.
+if (process.env.VERCEL !== '1') app.use(require('./stream-backend/stream-router'));
 
 app.use(cookieSession({
   name:     'music-session',
@@ -55,7 +61,6 @@ app.use((req, res, next) => {
   dbReady.then(() => next()).catch(next);
 });
 
-app.use('/api/youtube-audio', require('./routes/youtube-audio'));
 app.use('/',          require('./routes/auth'));
 app.use('/',          require('./routes/guest'));
 app.use('/admin',     require('./routes/admin'));

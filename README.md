@@ -148,22 +148,24 @@ music-player/
 
 ## Phát âm thanh YouTube
 
-Player dùng thẻ `audio` toàn cục cho nhạc thư viện và stream YouTube. Khi không lấy hoặc phát được stream, player mở YouTube IFrame và hiện thông báo. Nút video cho phép chuyển giữa hai chế độ.
+Player dùng một thẻ `audio` toàn cục cho nhạc thư viện và stream YouTube. Khi stream lỗi, player báo lỗi để người nghe thử lại. Media Session cung cấp metadata và các nút điều khiển hệ thống khi trình duyệt hỗ trợ.
 
 ### Chạy local
 
-Cài yt-dlp và Node.js theo hướng dẫn [yt-dlp](https://github.com/yt-dlp/yt-dlp#installation). Đảm bảo lệnh `yt-dlp --version` hoạt động trong terminal chạy server. Nếu cần, đặt `YT_DLP_PATH` trong `.env` thành đường dẫn tuyệt đối tới executable. Bản Python cần gói `yt-dlp[default]` để có thành phần EJS và Node.js trong PATH.
+Cài Node.js 22 và [yt-dlp](https://github.com/yt-dlp/yt-dlp#installation). Bản Python cần gói `yt-dlp[default]` và Node.js trong PATH. Có thể đặt `YT_DLP_PATH` thành đường dẫn tuyệt đối tới executable.
 
 ```sh
-npm install
+cd stream-backend
+npm ci
 npm start
-node --test tests/youtube-audio.test.js
 ```
 
-### Vercel
+Backend chạy ở cổng 10000. Với frontend chạy riêng trên máy, đặt `STREAM_BACKEND_URL=http://localhost:10000` trong `.env` ở thư mục gốc rồi chạy ứng dụng bằng `npm start`.
 
-Khi `VERCEL=1`, bước postinstall tải bản Linux x64 của yt-dlp vào `.bin`, kiểm tra SHA-256 và đóng gói cùng function. Build cần truy cập GitHub và cho phép chạy lifecycle scripts của npm. Nếu môi trường triển khai không hỗ trợ executable hoặc YouTube từ chối request, player sẽ dùng IFrame. Theo dõi giới hạn thời gian chạy và lưu lượng của Vercel vì stream đi qua function.
+### Render và Vercel
 
-API nhận `POST /api/youtube-audio/resolve` với JSON `{"videoId":"..."}` hoặc `{"url":"..."}`. Kết quả chứa đường dẫn stream cùng origin hỗ trợ HTTP Range. Link nguồn được cache tối đa 3 phút trên từng instance và làm mới khi hết hạn hoặc bị từ chối.
+Tạo Render Web Service với runtime Docker và Root Directory là `stream-backend`. Dockerfile cài Node.js, Python và yt-dlp. Sau khi deploy, đặt `STREAM_BACKEND_URL=https://TEN-DICH-VU.onrender.com` trong Environment Variables của Vercel rồi redeploy. CORS mặc định cho `https://tammusic.vercel.app` và localhost. Thêm origin khác qua `FRONTEND_ORIGINS` phân cách bằng dấu phẩy.
 
-Trình duyệt và hệ điều hành quyết định khả năng phát nền, đặc biệt khi khóa màn hình hoặc tiết kiệm pin. IFrame fallback có thể bị dừng ở nền. Chỉ sử dụng với nội dung bạn có quyền phát và phù hợp điều khoản của YouTube.
+API nhận `GET /api/stream?videoId=YOUTUBE_ID`. Với request không có Range, yt-dlp ghi audio ra stdout. Với Range, backend chuyển yêu cầu byte tới CDN từ Render để hỗ trợ tua. URL CDN được cache tối đa 3 phút trên mỗi instance. `Content-Type` là `audio/mp4` hoặc `audio/webm`.
+
+Trình duyệt và hệ điều hành quyết định khả năng phát nền, đặc biệt khi khóa màn hình hoặc tiết kiệm pin. Render có thể ngủ khi không hoạt động và YouTube có thể từ chối stream. Theo dõi băng thông khi triển khai. Chỉ sử dụng với nội dung bạn có quyền phát và phù hợp điều khoản của YouTube.
