@@ -6,6 +6,8 @@ const { pipeline } = require('node:stream/promises');
 const router = express.Router();
 const cache = new Map();
 let activeProcesses = 0;
+let rateLimitedUntil = 0;
+const rateLimitCooldownMs = 5 * 60 * 1000;
 const allowedOrigins = new Set([
   'https://tammusic.vercel.app',
   ...(process.env.FRONTEND_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean)
@@ -67,6 +69,7 @@ function startDlp(args) {
 function resolveAudio(id, signal) {
   const cached = cache.get(id);
   if (cached && cached.expires > Date.now()) return Promise.resolve(cached);
+  if (Date.now() < rateLimitedUntil) return Promise.reject(streamError('youtube_rate_limited'));
   return new Promise((resolve, reject) => {
     const child = startDlp(['-f', format, '--skip-download', '--dump-single-json', '--',
       'https://www.youtube.com/watch?v=' + id]);
@@ -96,6 +99,9 @@ function resolveAudio(id, signal) {
       if (signal.aborted) return reject(streamError('client_disconnected'));
       if (code !== 0 || timedOut || size > 8 * 1024 * 1024) {
         const reason = classifyDlp(stderr, timedOut);
+        if (reason === 'youtube_rate_limited') {
+          rateLimitedUntil = Math.max(rateLimitedUntil, Date.now() + rateLimitCooldownMs);
+        }
         logFailure(reason, stderr);
         return reject(streamError(reason));
       }
@@ -199,7 +205,12 @@ router.get('/api/stream', async (req, res) => {
     }
     await pipeline(Readable.fromWeb(upstream.body), res);
   } catch (error) {
-    if (!res.headersSent && !res.destroyed) res.status(503).json({ error: error.streamCode || 'audio_unavailable' });
+    if (!res.headersSent && !res.destroyed) {
+      if (error.streamCode === 'youtube_rate_limited') {
+        res.set('Retry-After', String(Math.max(1, Math.ceil((rateLimitedUntil - Date.now()) / 1000))));
+      }
+      res.status(503).json({ error: error.streamCode || 'audio_unavailable' });
+    }
     else if (!res.destroyed) res.destroy();
   }
 });
